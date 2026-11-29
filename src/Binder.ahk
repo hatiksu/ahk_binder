@@ -39,6 +39,7 @@ SetKeyDelay 25, 25
 #Include ..\lib\Updater.ahk
 #Include ..\lib\Appearance.ahk
 #Include ..\lib\Rules.ahk
+#Include ..\lib\RuleReader.ahk
 #Include ..\lib\Features.ahk
 #Include ..\lib\View.ahk
 Resources.Prepare()
@@ -47,7 +48,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.13.0'
+        this.version := '0.13.1'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -1058,6 +1059,21 @@ RunChecks() {
     if app.rows.Length != 0
         throw Error('Триггер не удалён из избранного')
     app.ToggleFavoriteFilter()
+    if app.rules.results.GetCount('Column') != 1
+        throw Error('В списке разделов остались лишние столбцы')
+    app.rules.query.Value := '5.10 ОПП'
+    app.rules.Search()
+    app.rules.Read()
+    if !app.rules.HasOwnProp('reader') || !InStr(app.rules.reader.browser.Document.body.innerText, '5.10')
+        throw Error('Не открывается оформленный текст правила')
+    if InStr(RuleReader.Html({title: 'Тест', text: '1.1`n<script>alert(1)</script>'}, '', ''), '<script>')
+        throw Error('HTML правил не экранирован')
+    app.rules.reader.gui.Show('NoActivate w1000 h700')
+    Sleep 220
+    if app.rules.reader.browser.Document.documentElement.scrollTop <= 0 && app.rules.reader.browser.Document.body.scrollTop <= 0
+        throw Error('Окно правил не прокрутилось к найденному пункту')
+    app.rules.reader.gui.Destroy()
+    app.rules.DeleteProp('reader')
     themeIni := app.rootDir '\theme-test.ini'
     IniWrite 'Синяя', themeIni, 'Appearance', 'Theme'
     IniWrite 'Arial', themeIni, 'Appearance', 'Font'
@@ -1116,7 +1132,12 @@ RunChecks() {
     app.updater.Poll()
     if app.updater.tag != 'v0.14.0' || !app.updater.downloadButton.Enabled || app.updater.notes.Value != 'Описание обновления'
         throw Error('Не показана доступная новая версия')
-    IniWrite 'v0.13.0', app.updater.folder '\state.ini', 'State', 'Tag'
+    if !app.updater.HasOwnProp('banner') || app.updater.busy
+        throw Error('Не показано уведомление об обновлении')
+    app.updater.CloseNotice()
+    if app.updater.HasOwnProp('banner') || app.updater.busy
+        throw Error('Отложенное обновление запущено без нажатия')
+    IniWrite 'v0.13.1', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')

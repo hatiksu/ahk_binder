@@ -26,16 +26,13 @@ class Rules {
         SendMessage 0x1501, 1, StrPtr('Поиск по всем правилам, номеру пункта или слову'), this.query
         this.query.OnEvent('Change', (*) => SetTimer(this.queryCallback, -180))
         this.section := app.Button(page, 794, 122, 328, 'Все разделы ⌄', this.ChooseSection.Bind(this))
-        this.results := app.Add(page, 'ListView', 'x298 y180 w326 h412 -Multi', ['Пункт', 'Текст'])
-        app.Columns(this.results, [116, 194])
+        this.results := app.Add(page, 'ListView', 'x298 y180 w824 h412 -Multi', ['Раздел правил'])
+        app.Columns(this.results, [808])
         this.results.OnEvent('ItemSelect', this.Select.Bind(this))
-        this.heading := app.Label(page, 648, 180, 474, '', 11, , 600, 42)
-        this.sourceLabel := app.Label(page, 648, 219, 474, '', 8, 'A9A9B3', , 26)
-        this.body := Theme.Add(app.window, 'Edit', 'x648 y250 w474 h342 +0x100 Multi ReadOnly VScroll Background252527 cEEEEF2 -E0x200')
-        app.pages[page].Push(this.body)
+        this.results.OnEvent('DoubleClick', (*) => this.Read())
         app.Button(page, 298, 610, 200, 'Обновить правила', this.Sync.Bind(this))
         app.Button(page, 514, 610, 200, 'Открыть источник', this.OpenSource.Bind(this))
-        app.Button(page, 730, 610, 200, 'Открыть копию', this.OpenMirror.Bind(this))
+        app.Button(page, 730, 610, 260, 'Читать правила', this.Read.Bind(this), true)
         this.status := app.Label(page, 298, 666, 824, '', 9, 'A9A9B3', , 34)
         this.Search()
     }
@@ -50,7 +47,7 @@ class Rules {
         for topic in this.catalog {
             path := this.cache '\' topic.id '.txt'
             bundled := Resources.Get('rules\' topic.id '.txt')
-            topic.text := FileExist(path) ? FileRead(path, 'UTF-8') : FileExist(bundled) ? FileRead(bundled, 'UTF-8') : ''
+            topic.text := StrReplace(FileExist(path) ? FileRead(path, 'UTF-8') : FileExist(bundled) ? FileRead(bundled, 'UTF-8') : '', '`r')
         }
     }
     static Matches(text, query) {
@@ -92,7 +89,7 @@ class Rules {
                 continue
             if query = '' {
                 this.rows.Push({index: index, position: 0})
-                this.results.Add('', topic.short, topic.text = '' ? 'Не загружено' : topic.title)
+                this.results.Add('', topic.title)
                 continue
             }
             for block in Rules.Blocks(StrReplace(topic.text, '`r')) {
@@ -107,7 +104,7 @@ class Rules {
         }
         for entry in pending
             this.AddResult(entry)
-        this.app.Columns(this.results, [116, 194])
+        this.app.Columns(this.results, [808])
         SendMessage 0xB, 1, 0, this.results
         this.results.Redraw()
         if this.rows.Length
@@ -121,8 +118,7 @@ class Rules {
             this.Select(this.results, rowIndex, true)
         }
         else {
-            this.heading.Text := 'Совпадений нет'
-            this.body.Value := ''
+            this.status.Text := 'Совпадений нет'
         }
         if !this.busy {
             loaded := 0
@@ -134,7 +130,7 @@ class Rules {
     AddResult(entry) {
         this.rows.Push(entry)
         topic := this.catalog[entry.index]
-        this.results.Add('', entry.number ' ' topic.short, StrReplace(SubStr(Trim(entry.text), 1, 220), '`n', ' '))
+        this.results.Add('', entry.number ' ' topic.short ' - ' StrReplace(SubStr(Trim(entry.text), StrLen(entry.number) + 1, 130), '`n', ' '))
     }
     Key(key, hwnd) {
         if hwnd = this.query.Hwnd && (key = 40 || key = 13) {
@@ -157,17 +153,17 @@ class Rules {
         entry := this.rows[row]
         this.selected := entry.index
         topic := this.catalog[this.selected]
-        this.heading.Text := topic.title
-        verified := FileExist(this.cache '\' topic.id '.txt')
-        source := verified ? IniRead(this.cache '\' topic.id '.ini', 'State', 'Source', 'import') : 'mirror'
-        this.sourceLabel.Text := source = 'online' ? 'Форум. Проверка: ' IniRead(this.cache '\' topic.id '.ini', 'State', 'Checked', '-') : source = 'mirror' ? 'Копия Majestic.wiki от ' (verified ? IniRead(this.cache '\' topic.id '.ini', 'State', 'Checked', '-') : '29.11.2026') : 'Импортированная страница.'
-        this.body.Value := topic.text = '' ? 'Текст ещё не загружен. Проверь соединение с форумом или импортируй сохранённую HTML-страницу.' : StrReplace(topic.text, '`n', '`r`n')
-        if entry.position {
-            prefix := SubStr(topic.text, 1, entry.position)
-            position := entry.position + StrLen(prefix) - StrLen(StrReplace(prefix, '`n'))
-            SendMessage 0xB1, position, position + (entry.HasOwnProp('number') ? StrLen(entry.number) : 0), this.body
-            SendMessage 0xB7, 0, 0, this.body
-        }
+    }
+    Read(*) {
+        row := this.results.GetNext()
+        if !row || row > this.rows.Length
+            return
+        entry := this.rows[row], topic := this.catalog[entry.index]
+        source := FileExist(this.cache '\' topic.id '.txt') ? IniRead(this.cache '\' topic.id '.ini', 'State', 'Source', 'mirror') : 'mirror'
+        description := source = 'online' ? 'Официальный форум Majestic RP' : 'Сохранённая копия Majestic.wiki. С форумом не сверена.'
+        if !this.HasOwnProp('reader')
+            this.reader := RuleReader()
+        this.reader.Open(topic, Trim(this.query.Value), entry.position, description)
     }
     ChooseSection(*) {
         names := ['Все разделы']

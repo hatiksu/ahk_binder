@@ -5,6 +5,8 @@ class Updater {
         this.tag := ''
         this.automatic := false
         this.timer := this.Poll.Bind(this)
+        this.periodic := this.Check.Bind(this, false)
+        this.notified := ''
     }
     static Compare(left, right) {
         if !RegExMatch(left, '^\d+\.\d+\.\d+$') || !RegExMatch(right, '^\d+\.\d+\.\d+$')
@@ -33,6 +35,7 @@ class Updater {
         this.status := app.Label(page, 298, 631, 824, '', 10, 'B8B8C0', , 58)
     }
     Startup(*) {
+        SetTimer this.periodic, 300000
         marker := this.app.rootDir '\update-result.txt'
         if FileExist(marker) {
             message := FileRead(marker, 'UTF-8')
@@ -66,6 +69,7 @@ class Updater {
         this.Work('Download')
     }
     Work(mode) {
+        this.mode := mode
         this.busy := true
         this.checkButton.Enabled := false
         this.downloadButton.Enabled := false
@@ -111,6 +115,43 @@ class Updater {
         } catch as err
             this.Finish('Не удалось установить обновление: ' err.Message)
     }
+    Notify() {
+        if this.tag = '' || this.notified = this.tag
+            return
+        this.CloseNotice()
+        this.notified := this.tag
+        g := Gui('+AlwaysOnTop -Caption +ToolWindow +Border', 'Обновление Binder by Hatiksu')
+        this.banner := g
+        Theme.Window(g)
+        Theme.Font(g, 's13 w700')
+        Theme.Add(g, 'Text', 'x22 y20 w388 h28 BackgroundTrans', 'Доступно обновление')
+        Theme.Font(g, 's11 w400')
+        Theme.Add(g, 'Text', 'x22 y60 w388 h28 BackgroundTrans', this.app.version ' → ' SubStr(this.tag, 2))
+        Theme.Button(g, 'x22 y108 w190 h38', 'Обновить', '765DFF').OnEvent('Click', this.AcceptNotice.Bind(this, this.tag))
+        Theme.Button(g, 'x226 y108 w184 h38', 'Позже').OnEvent('Click', this.CloseNotice.Bind(this))
+        g.OnEvent('Close', this.CloseNotice.Bind(this))
+        g.OnEvent('Escape', this.CloseNotice.Bind(this))
+        MonitorGetWorkArea , &left := 0, &top := 0, &right := A_ScreenWidth, &bottom := A_ScreenHeight
+        g.Show('NoActivate w432 h168 x' (right - 452) ' y' (bottom - 188) (A_Args.Length && A_Args[1] = '--check' ? ' Hide' : ''))
+    }
+    CloseNotice(*) {
+        if this.HasOwnProp('banner') {
+            this.banner.Destroy()
+            this.DeleteProp('banner')
+        }
+    }
+    AcceptNotice(tag, *) {
+        this.CloseNotice()
+        if this.busy {
+            this.wantTag := tag
+            return
+        }
+        if this.tag != tag {
+            this.Open()
+            return
+        }
+        this.Download()
+    }
     Poll() {
         statePath := this.folder '\state.ini'
         if !FileExist(statePath) {
@@ -131,8 +172,14 @@ class Updater {
                 comparison := Updater.Compare(SubStr(tag, 2), this.app.version)
                 this.tag := comparison > 0 ? tag : ''
                 this.Finish(comparison > 0 ? 'Доступно обновление.' : comparison = 0 ? 'Установлена последняя версия.' : 'Установленная версия новее опубликованной.')
-                if comparison > 0 && this.automatic
-                    this.Download()
+                if comparison > 0 {
+                    if this.automatic || (this.HasOwnProp('wantTag') && this.wantTag = this.tag) {
+                        this.wantTag := ''
+                        this.Download()
+                    }
+                    else
+                        this.Notify()
+                }
             } else if result = 'downloaded' {
                 this.Finish('Файл проверен. Устанавливаю обновление...')
                 this.Install()
