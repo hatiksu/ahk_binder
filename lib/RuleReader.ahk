@@ -25,15 +25,33 @@ class RuleReader {
     static Escape(text) {
         return StrReplace(StrReplace(StrReplace(StrReplace(text, '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;')
     }
+    static IsHeading(line) {
+        line := Trim(line)
+        if StrLen(line) > 180 || line = '' || RegExMatch(line, '[|:;,.]$') || InStr(line, '|')
+            return false
+        if RegExMatch(line, '^\d+\.[ \t]+\S')
+            return true
+        return RegExMatch(line, 'i)^(?:Общее положение|Общие положения|Правила для |Положение об |Положение о |Территории$|Запрещено$|Разрешено$|Введение$)') != 0
+    }
     static Format(text) {
-        text := this.Escape(text)
-        text := RegExReplace(text, '\r?\n{2,}', '`n')
-        text := RegExReplace(text, 'i)\|[^\r\n]*?(?=\s(?:Исключение|Примечание|Пояснение|Пример):|[\r\n]|$)', '<span class="penalty">$0</span>')
-        text := RegExReplace(text, 'i)\s*(Исключение|Примечание|Пояснение|Пример):[ \t]*', '<br><span class="label">$1:</span> ')
-        return StrReplace(text, '`n', '<br>')
+        output := ''
+        for line in StrSplit(StrReplace(text, '`r'), '`n') {
+            if Trim(line) = ''
+                continue
+            if this.IsHeading(line) {
+                output .= '<h2 class="section-heading">' this.Escape(Trim(line)) '</h2>'
+                continue
+            }
+            line := this.Escape(line)
+            line := RegExReplace(line, 'i)\|[^\r\n]*?(?=\s(?:Исключение|Примечание|Пояснение|Пример):|$)', '<span class="penalty">$0</span>')
+            line := RegExReplace(line, 'i)^(Исключение|Примечание|Пояснение|Пример):[ \t]*', '<span class="label">$1:</span> ')
+            line := RegExReplace(line, 'i)[ \t]+(Исключение|Примечание|Пояснение|Пример):[ \t]*', '<br><span class="label">$1:</span> ')
+            output .= line '<br>'
+        }
+        return output
     }
     static Html(topic, query, source) {
-        html := '<!doctype html><html><head><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta charset="utf-8"><style>body{margin:0;padding:12px 18px;background:#0b0b0c;color:#f2f2f2;font-family:' Theme.family ',sans-serif;font-size:' Round(15 * Theme.scale / 100) 'px;line-height:1.65}html{scrollbar-face-color:#38383a;scrollbar-track-color:#151516;scrollbar-arrow-color:#eee;scrollbar-highlight-color:#38383a;scrollbar-shadow-color:#151516}.rule{margin:0 0 4px;word-wrap:break-word}.number{font-weight:600}.penalty,.label{color:#ff533c}.found{background:#201a19}.intro{font-size:17px;font-weight:600;margin:4px 0 8px}</style></head><body>'
+        html := '<!doctype html><html><head><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta charset="utf-8"><style>body{margin:0;padding:12px 18px;background:#0b0b0c;color:#f2f2f2;font-family:' Theme.family ',sans-serif;font-size:' Round(15 * Theme.scale / 100) 'px;line-height:1.65}html{scrollbar-face-color:#38383a;scrollbar-track-color:#151516;scrollbar-arrow-color:#eee;scrollbar-highlight-color:#38383a;scrollbar-shadow-color:#151516}.section-heading{display:block;font-size:1.4em;font-weight:700;margin:20px 0 10px;line-height:1.35;color:#fff}.rule{margin:0 0 4px;word-wrap:break-word}.number{font-weight:600}.penalty,.label{color:#ff533c}.found{background:#201a19}.intro{font-size:17px;font-weight:600;margin:4px 0 8px}</style></head><body>'
         for index, block in Rules.Blocks(topic.text) {
             selected := query != '' && Rules.Matches(topic.short ' ' topic.title ' ' block.text, query)
             body := Trim(block.text)
