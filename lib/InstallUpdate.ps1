@@ -44,7 +44,7 @@ try {
             if ($relative -eq '') { continue }
             if ($relative.Contains('\') -or $relative -match '(^/|:|(^|/)\.\.?(/|$))' -or (($entry.ExternalAttributes -shr 16) -band 61440) -eq 40960) { throw 'Некорректный путь в архиве.' }
             $top = $relative.Split('/')[0]
-            $allowed = @('lib','configs','assets','.github','scripts') -contains $top
+            $allowed = @('lib','configs','assets','.github','scripts','src','rules') -contains $top
             if (!$allowed -and @('Binder by Hatiksu.ahk','README.md','CHANGELOG.md','AGENTS.md','.gitignore') -notcontains $relative) { throw 'Неожиданный файл в архиве: ' + $relative }
             if ($relative.EndsWith('/')) { continue }
             if ($seen.ContainsKey($relative)) { throw 'Повторный путь в архиве.' }

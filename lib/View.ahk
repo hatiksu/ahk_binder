@@ -3,10 +3,10 @@ class BinderView extends BinderFeatures {
         g := Gui('-Caption +Border', 'Binder by Hatiksu')
         this.window := g
         Theme.Window(g)
-        sidebar := g.AddText('x0 y0 w246 h746 Background1B1B1D +0x4000000', '')
-        g.AddText('x245 y0 w1 h746 Background333335', '')
+        sidebar := Theme.Add(g, 'Text', 'x0 y0 w246 h746 Background1B1B1D +0x4000000', '')
+        Theme.Add(g, 'Text', 'x245 y0 w1 h746 Background333335', '')
         logo := Theme.Button(g, 'x24 y22 w30 h30 -Tabstop', 'H', '765DFF')
-        brand := g.AddText('x65 y22 w175 h34 BackgroundTrans', 'Binder by Hatiksu')
+        brand := Theme.Add(g, 'Text', 'x65 y22 w175 h34 BackgroundTrans', 'Binder by Hatiksu')
         Theme.Font(brand, 's15 w700 italic')
         brand.OnEvent('Click', (*) => PostMessage(0xA1, 2, 0, , g))
         this.profileButton := Theme.Button(g, 'x18 y80 w210 h44', '● ' this.profile ' ⌄', '18181A')
@@ -29,13 +29,15 @@ class BinderView extends BinderFeatures {
             this.nav[name] := button
             this.pages[name] := []
         }
-        this.pageTitle := g.AddText('x272 y25 w740 h30 BackgroundTrans', 'Основное')
+        this.ButtonHeaderRules := Theme.Button(g, 'x936 y22 w138 h30', 'Правила')
+        this.ButtonHeaderRules.OnEvent('Click', (*) => this.rules.Open())
+        this.pageTitle := Theme.Add(g, 'Text', 'x272 y25 w640 h30 BackgroundTrans', 'Основное')
         Theme.Font(this.pageTitle, 's17 w700')
         this.pageTitle.OnEvent('Click', (*) => PostMessage(0xA1, 2, 0, , g))
-        this.pageSubtitle := g.AddText('x272 y61 w760 h22 cA9A9B1 BackgroundTrans', '')
+        this.pageSubtitle := Theme.Add(g, 'Text', 'x272 y61 w760 h22 cA9A9B1 BackgroundTrans', '')
         Theme.Button(g, 'x1090 y22 w27 h26 -Tabstop', '−', '19191B').OnEvent('Click', (*) => g.Minimize())
         Theme.Button(g, 'x1128 y22 w27 h26 -Tabstop', '×', '19191B').OnEvent('Click', (*) => g.Hide())
-        this.statusText := g.AddText('x276 y724 w870 h20 c777780 BackgroundTrans Hidden', '')
+        this.statusText := Theme.Add(g, 'Text', 'x276 y724 w870 h20 c777780 BackgroundTrans Hidden', '')
         this.Card('Основное', 272, 90, 884, 623)
         this.BuildHome()
         this.entry.Build()
@@ -48,6 +50,7 @@ class BinderView extends BinderFeatures {
         this.BuildReports()
         this.updater.Build()
         this.appearance.Build()
+        this.rules.Build()
         this.pages['Change Log'] := []
         this.BuildChangelog()
         this.pages['Гайд'] := []
@@ -67,11 +70,12 @@ class BinderView extends BinderFeatures {
     }
 
     Add(page, type, options, value) {
+        options := Theme.Options(options)
         if type = 'Button'
             c := Theme.Button(this.window, options, value)
         else if type = 'ListView' {
             customHeader := !InStr(options, '-Hdr')
-            c := this.window.AddListView(options ' -Hdr -LV0x1 Background1C1C1F cE6E6ED -E0x200', value)
+            c := Theme.Add(this.window, 'ListView', options ' -Hdr -LV0x1 Background1C1C1F cE6E6ED -E0x200', value)
             Theme.Dark(c)
             Theme.List(c, value.Length)
             c.GetPos(&x, &y, &w, &h)
@@ -80,7 +84,7 @@ class BinderView extends BinderFeatures {
                 panel := Theme.Panel(this.window, 'x' x ' y' y ' w' w ' h38', '242427')
                 this.pages[page].Push(panel)
                 for index, title in value {
-                    label := this.window.AddText('x' (x + 14) ' y' (y + 9) ' w100 h22 Background242427 cA9A9B7', title)
+                    label := Theme.Add(this.window, 'Text', 'x' (x + 14) ' y' (y + 9) ' w100 h22 Background242427 cA9A9B7', title)
                     Theme.Font(label, 's9 w600')
                     labels.Push(label)
                     this.pages[page].Push(label)
@@ -394,7 +398,7 @@ class BinderView extends BinderFeatures {
                 'Кликер', 'Автоматические нажатия мыши в любом приложении',
                 'Массовые наказания', 'Отправка команд по списку ID с интервалом в секунду',
                 'Репорты', 'Дневная норма, история и статистика', 'Настройки', 'Настройки ввода и текущего профиля',
-                'Оформление', 'Тема, шрифт и прозрачность счётчика', 'Обновления', 'Проверка версии и загрузка обновлений', 'Change Log', 'История обновлений Binder by Hatiksu', 'Гайд', 'Как настроить и использовать Binder by Hatiksu', 'Команды при входе', 'Один бинд для выбранных команд')
+                'Правила', 'Правила сервера и поиск по разделам', 'Оформление', 'Тема, шрифт и прозрачность счётчика', 'Обновления', 'Проверка версии и загрузка обновлений', 'Change Log', 'История обновлений Binder by Hatiksu', 'Гайд', 'Как настроить и использовать Binder by Hatiksu', 'Команды при входе', 'Один бинд для выбранных команд')
             this.pageTitle.Text := name
             this.pageSubtitle.Text := subtitles[name]
             if name = 'Триггеры'

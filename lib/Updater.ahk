@@ -23,7 +23,7 @@ class Updater {
         app.Button(page, 298, 124, 180, '← На главную', (*) => app.ShowPage('Основное'))
         app.Label(page, 298, 184, 360, 'Установлена версия ' app.version, 12, , 600)
         this.latest := app.Label(page, 714, 184, 408, 'Новая версия: не проверено', 12, 'B49FFF', 600)
-        this.notes := app.window.AddEdit('x298 y232 w824 h310 Multi ReadOnly VScroll Background252527 cEEEEF2 -E0x200')
+        this.notes := Theme.Add(app.window, 'Edit', 'x298 y232 w824 h310 Multi ReadOnly VScroll Background252527 cEEEEF2 -E0x200')
         Theme.Dark(this.notes)
         app.pages[page].Push(this.notes)
         this.checkButton := app.Button(page, 298, 566, 240, 'Проверить обновления', this.Check.Bind(this))
@@ -41,7 +41,7 @@ class Updater {
             if InStr(message, 'Не удалось')
                 return
         }
-        if !DirExist(A_ScriptDir '\.git') && !FileExist(A_ScriptDir '\.git')
+        if !DirExist(Resources.AppDir '\.git') && !FileExist(Resources.AppDir '\.git')
             this.Check(true)
     }
     Open(*) {
@@ -93,7 +93,7 @@ class Updater {
         this.status.Text := message
     }
     Install() {
-        if DirExist(A_ScriptDir '\.git') || FileExist(A_ScriptDir '\.git') {
+        if DirExist(Resources.AppDir '\.git') || FileExist(Resources.AppDir '\.git') {
             this.Finish('Автоустановка отключена в рабочем репозитории. Архив: ' this.destination)
             return
         }
@@ -105,7 +105,7 @@ class Updater {
             this.app.PersistPreferences()
             helper := this.folder '\InstallUpdate.ps1'
             FileCopy Resources.Get('lib\InstallUpdate.ps1'), helper, true
-            command := '"' A_WinDir '\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' helper '" -Folder "' this.folder '" -Root "' A_ScriptDir '" -Tag ' this.tag ' -Ahk "' A_AhkPath '" -ScriptPath "' A_ScriptFullPath '" -Package ' (Resources.standalone ? 'Single' : 'Zip') ' -ParentPID ' DllCall('GetCurrentProcessId', 'uint')
+            command := '"' A_WinDir '\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' helper '" -Folder "' this.folder '" -Root "' Resources.AppDir '" -Tag ' this.tag ' -Ahk "' A_AhkPath '" -ScriptPath "' A_ScriptFullPath '" -Package ' (Resources.standalone ? 'Single' : 'Zip') ' -ParentPID ' DllCall('GetCurrentProcessId', 'uint')
             Run command, , 'Hide'
             ExitApp
         } catch as err

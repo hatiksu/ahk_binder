@@ -5,18 +5,19 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MAIN = ROOT / 'Binder by Hatiksu.ahk'
+MAIN = ROOT / 'src' / 'Binder.ahk'
 
 
 def resource_class(version):
     paths = [ROOT / 'CHANGELOG.md']
+    paths += sorted((ROOT / 'rules').glob('*'))
     paths += sorted((ROOT / 'configs').glob('*.txt'))
     paths += sorted((ROOT / 'assets').glob('*'))
-    paths += [ROOT / 'lib' / name for name in ['ReportWorker.ahk', 'ReportDetector.ahk', 'UpdateWorker.ps1', 'InstallUpdate.ps1']]
+    paths += [ROOT / 'lib' / name for name in ['ReportWorker.ahk', 'ReportDetector.ahk', 'UpdateWorker.ps1', 'InstallUpdate.ps1', 'RulesWorker.ps1', 'ForumParser.cs']]
     paths += sorted((ROOT / 'lib' / 'vendor').glob('*'))
     data = [(p.relative_to(ROOT).as_posix(), p.read_bytes()) for p in paths if p.is_file()]
     fingerprint = hashlib.sha256(b''.join(path.encode() + content for path, content in data)).hexdigest()[:12]
-    lines = ["class Resources {", "    static standalone := true", f"    static root := A_ScriptDir '\\data\\runtime\\{version}-{fingerprint}'", "    static Get(path) {", "        return this.root '\\' StrReplace(path, '/', '\\')", "    }", "    static Prepare() {"]
+    lines = ["class Resources {", "    static standalone := true", "    static AppDir := A_ScriptDir", f"    static root := A_ScriptDir '\\data\\runtime\\{version}-{fingerprint}'", "    static Get(path) {", "        return this.root '\\' StrReplace(path, '/', '\\')", "    }", "    static Prepare() {"]
     for path, content in data:
         encoded = base64.b64encode(content).decode()
         chunks = [encoded[i:i+8000] for i in range(0, len(encoded), 8000)]
@@ -32,7 +33,7 @@ def build(destination=None):
     included = set()
 
     def inline(match):
-        relative = match[1].replace('\\', '/')
+        relative = (MAIN.parent / match[1].replace('\\', '/')).resolve().relative_to(ROOT).as_posix()
         if relative in included:
             return ''
         included.add(relative)

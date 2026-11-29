@@ -16,7 +16,7 @@ class Appearance {
         app.Label(page, 298, 286, 394, 'Размер текста, %', 11)
         this.scaleField := app.RoundedInput(page, 298, 323, 180, 40, Theme.scale, true)
         app.Label(page, 718, 286, 404, 'Прозрачность счётчика репортов', 11)
-        this.opacity := app.window.AddSlider('x718 y323 w404 h40 Range35-100 ToolTip', this.ReadOpacity())
+        this.opacity := Theme.Add(app.window, 'Slider', 'x718 y323 w404 h40 Range35-100 ToolTip', this.ReadOpacity())
         Theme.Dark(this.opacity)
         app.pages[page].Push(this.opacity)
         app.Card(page, 298, 398, 824, 118, '19191B')

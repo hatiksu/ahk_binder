@@ -17,36 +17,37 @@ CheckError(err, mode) {
         showing := false
     return true
 }
-SetWorkingDir A_ScriptDir
+SetWorkingDir Resources.AppDir
 SendMode 'Event'
 SetKeyDelay 25, 25
 
-#Include lib\Resources.ahk
-#Include lib\Icons.ahk
-#Include lib\Theme.ahk
-#Include lib\Controls.ahk
-#Include lib\Dialogs.ahk
-#Include lib\ScrollPage.ahk
-#Include lib\ReportCounter.ahk
-#Include lib\ReportDetector.ahk
-#Include lib\ReportOverlay.ahk
-#Include lib\GameWindow.ahk
-#Include lib\EntryCommands.ahk
-#Include lib\UtilityHotkey.ahk
-#Include lib\MassPunishments.ahk
-#Include lib\Clicker.ahk
-#Include lib\TextInput.ahk
-#Include lib\Updater.ahk
-#Include lib\Appearance.ahk
-#Include lib\Features.ahk
-#Include lib\View.ahk
+#Include ..\lib\Resources.ahk
+#Include ..\lib\Icons.ahk
+#Include ..\lib\Theme.ahk
+#Include ..\lib\Controls.ahk
+#Include ..\lib\Dialogs.ahk
+#Include ..\lib\ScrollPage.ahk
+#Include ..\lib\ReportCounter.ahk
+#Include ..\lib\ReportDetector.ahk
+#Include ..\lib\ReportOverlay.ahk
+#Include ..\lib\GameWindow.ahk
+#Include ..\lib\EntryCommands.ahk
+#Include ..\lib\UtilityHotkey.ahk
+#Include ..\lib\MassPunishments.ahk
+#Include ..\lib\Clicker.ahk
+#Include ..\lib\TextInput.ahk
+#Include ..\lib\Updater.ahk
+#Include ..\lib\Appearance.ahk
+#Include ..\lib\Rules.ahk
+#Include ..\lib\Features.ahk
+#Include ..\lib\View.ahk
 Resources.Prepare()
 
 class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.12.0'
+        this.version := '0.13.0'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -76,6 +77,7 @@ class Binder extends BinderView {
         this.clicker := Clicker(this)
         this.updater := Updater(this)
         this.appearance := Appearance(this)
+        this.rules := Rules(this)
         this.Build()
         this.Activate()
         if FileExist(Resources.Get('assets\Binder.ico'))
@@ -91,6 +93,7 @@ class Binder extends BinderView {
         {
             SetTimer this.DailyRefresh.Bind(this), 60000
             SetTimer this.updater.Startup.Bind(this.updater), -2000
+            SetTimer this.rules.Start.Bind(this.rules), -8000
             this.reportWatcher := ReportCounter(this)
         }
     }
@@ -568,7 +571,7 @@ class Binder extends BinderView {
 }
 
 RunChecks() {
-    checkData := A_ScriptDir '\work\check-data-' DllCall('GetCurrentProcessId', 'uint')
+    checkData := Resources.AppDir '\work\check-data-' DllCall('GetCurrentProcessId', 'uint')
     DirCreate checkData
     IniWrite 37, checkData '\settings.ini', 'Reports', 'Norm'
     app := Binder()
@@ -1070,6 +1073,25 @@ RunChecks() {
         throw Error('Не применяется прозрачность счётчика')
     opacityHUD.gui.Destroy()
     IniWrite 100, app.ini, 'Overlay', 'Opacity'
+    if app.rules.catalog.Length != 18
+        throw Error('Не все разделы правил добавлены')
+    app.rules.catalog[1].text := '1.1 Проверочный текст`n`n2.2 Другой пункт'
+    app.rules.query.Value := '2.2 пункт'
+    app.rules.Search()
+    if app.rules.rows.Length != 1 || app.rules.rows[1].index != 1
+        throw Error('Не работает поиск по нескольким словам и номеру правила')
+    app.rules.query.Value := 'нет_такого_слова'
+    app.rules.Search()
+    if app.rules.rows.Length
+        throw Error('Неверный результат поиска правил')
+    app.rules.query.Value := ''
+    app.rules.Load()
+    app.rules.Search()
+    CheckClick(app.ButtonHeaderRules)
+    if app.currentPage != 'Правила'
+        throw Error('Не открывается раздел правил из верхней кнопки')
+    if Theme.MapColor('1D1D1F') = '1D1D1F' || Theme.MapColor('303033') = '303033'
+        throw Error('Тема не меняет фон приложения и кнопки')
     if Updater.Compare('0.12.0', '0.11.9') != 1 || Updater.Compare('0.9.0', '0.10.0') != -1 || Updater.Compare('1.0.0', '1.0.0') != 0
         throw Error('Неверное сравнение версий')
     rejected := false
@@ -1082,11 +1104,11 @@ RunChecks() {
     DirCreate app.updater.folder
     FileAppend 'Описание обновления', app.updater.folder '\notes.txt', 'UTF-8'
     IniWrite 'ready', app.updater.folder '\state.ini', 'State', 'Result'
-    IniWrite 'v0.13.0', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.14.0', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
-    if app.updater.tag != 'v0.13.0' || !app.updater.downloadButton.Enabled || app.updater.notes.Value != 'Описание обновления'
+    if app.updater.tag != 'v0.14.0' || !app.updater.downloadButton.Enabled || app.updater.notes.Value != 'Описание обновления'
         throw Error('Не показана доступная новая версия')
-    IniWrite 'v0.12.0', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.13.0', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')
@@ -1151,8 +1173,8 @@ class NavigationProfile {
     __New(app) {
         this.app := app
         label := A_Args.Length >= 2 ? A_Args[2] : 'navigation'
-        DirCreate A_ScriptDir '\work'
-        this.path := A_ScriptDir '\work\ui-profile-' RegExReplace(label, '[^a-zA-Z0-9_-]') '.txt'
+        DirCreate Resources.AppDir '\work'
+        this.path := Resources.AppDir '\work\ui-profile-' RegExReplace(label, '[^a-zA-Z0-9_-]') '.txt'
         if FileExist(this.path)
             FileDelete this.path
         this.names := ['Триггеры', 'Основное', 'Триггеры', 'Бинды клавиш', 'Триггеры', 'Репорты', 'Триггеры', 'Настройки', 'Основное']

@@ -19,7 +19,26 @@ class Theme {
         catch
             this.scale := 100
     }
+    static surfaces := Map('Фиолетовая', ['1D1926', '17141F', '282232', '14101C', '352D42', '4A405A', 'F0EBFA', 'B5A8C7', '231E2E'], 'Синяя', ['141E2D', '101824', '1F2D41', '101A29', '2D405B', '405A78', 'EDF3FC', 'A4B6CE', '1A283B'], 'Зелёная', ['15231D', '101C17', '20352B', '0E1B15', '2C493A', '426652', 'EAF5EE', 'A4C0AF', '1B2E24'], 'Янтарная', ['271F17', '1E1812', '362B20', '1A140E', '4C3B29', '6B5339', 'FAF0E5', 'CABAAB', '2E241A'])
+    static Options(options) {
+        position := 1
+        while RegExMatch(options, 'i)(?:Background|(?<![\w])c)([0-9a-f]{6})(?=\s|$)', &match, position) {
+            color := this.MapColor(match[1])
+            options := SubStr(options, 1, match.Pos(1) - 1) color SubStr(options, match.Pos(1) + 6)
+            position := match.Pos + match.Len
+        }
+        return options
+    }
+    static Add(g, type, options := '', value := '') {
+        return g.Add(type, this.Options(options), value)
+    }
     static MapColor(color) {
+        color := StrUpper(color)
+        surface := this.surfaces[this.name]
+        groups := ['|1D1D1F|', '|1B1B1D|', '|19191B|222224|242427|1C1C1F|', '|171719|161618|18181A|252527|', '|303033|3A3A3E|', '|333335|343436|424245|45454F|', '|EEEEF2|EAEAEF|DEDEE7|E6E6ED|', '|A9A9B1|A9A9B3|B8B8C0|8F8F9B|9999A8|9999A5|9393A2|', '|202023|']
+        for index, group in groups
+            if InStr(group, '|' color '|')
+                return surface[index]
         palette := this.palettes[this.name]
         if color = '765DFF' || color = '876FFF' || color = '8870FF' || color = '9B85FF'
             return palette[1]
@@ -44,13 +63,13 @@ class Theme {
     }
 
     static Panel(g, options, color) {
-        c := g.AddText(options ' +0x4000000', '')
+        c := Theme.Add(g, 'Text', options ' +0x4000000', '')
         this.panels.Push(c)
         return this.Attach(c, color, true)
     }
 
     static Icon(g, options, name, tint := 'AA96FF', background := '1D1D1F') {
-        c := g.AddText(options ' +0x4000000', '')
+        c := Theme.Add(g, 'Text', options ' +0x4000000', '')
         this.Attach(c, background, true)
         this.items[c.Hwnd].decoration := name
         this.items[c.Hwnd].tint := tint
@@ -230,7 +249,7 @@ class Theme {
     }
 
     static Window(g) {
-        g.BackColor := '1D1D1F'
+        g.BackColor := this.MapColor('1D1D1F')
         this.Font(g, 's10 cEAEAEF')
         dark := Buffer(4, 0)
         NumPut('int', 1, dark)

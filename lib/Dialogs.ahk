@@ -6,7 +6,7 @@ class DarkDialog {
         g := Gui('-Caption +Border' (owner ? ' +Owner' owner : ''), title)
         Theme.Window(g)
         g.MarginX := 24, g.MarginY := 22
-        heading := g.AddText('x24 y23 w' (width - 88) ' h30 BackgroundTrans', title)
+        heading := Theme.Add(g, 'Text', 'x24 y23 w' (width - 88) ' h30 BackgroundTrans', title)
         Theme.Font(heading, 's15 w600')
         heading.OnEvent('Click', (*) => PostMessage(0xA1, 2, 0, , g))
         close := Theme.Button(g, 'x' (width - 51) ' y22 w27 h27 -Tabstop', '×', '252527')
@@ -40,7 +40,7 @@ class DarkDialog {
         frame.close.OnEvent('Click', Close)
         frame.gui.OnEvent('Close', Close)
         frame.gui.OnEvent('Escape', Close)
-        frame.gui.AddText('x24 y56 w1 h1 Hidden', '')
+        Theme.Add(frame.gui, 'Text', 'x24 y56 w1 h1 Hidden', '')
         return frame.gui
         Close(*) {
             if IsObject(onClose)
@@ -53,7 +53,7 @@ class DarkDialog {
         frame := this.Frame(title)
         lines := Max(2, Ceil(StrLen(text) / 65) + StrSplit(text, '`n').Length)
         bodyHeight := Min(310, Max(70, lines * 22))
-        frame.gui.AddText('x24 y78 w572 h' bodyHeight ' cC8C8D3 BackgroundTrans', text)
+        Theme.Add(frame.gui, 'Text', 'x24 y78 w572 h' bodyHeight ' cC8C8D3 BackgroundTrans', text)
         choices := options = 'YesNoCancel' ? [['Заменить', 'Yes'], ['Объединить', 'No'], ['Отмена', 'Cancel']] :
             options = 'YesNo' ? [['Да', 'Yes'], ['Нет', 'No']] : [['Понятно', 'OK']]
         for index, choice in choices {
@@ -69,8 +69,8 @@ class DarkDialog {
 
     static Prompt(text, title := 'Новый профиль', options := '', initial := '') {
         frame := this.Frame(title)
-        frame.gui.AddText('x24 y78 w572 h56 cB0B0BD BackgroundTrans', text)
-        input := frame.gui.AddEdit('x24 y142 w572 h34 Background171719 cEEEEF2 -Multi -VScroll', initial)
+        Theme.Add(frame.gui, 'Text', 'x24 y78 w572 h56 cB0B0BD BackgroundTrans', text)
+        input := Theme.Add(frame.gui, 'Edit', 'x24 y142 w572 h34 Background171719 cEEEEF2 -Multi -VScroll', initial)
         Theme.SingleLine(input)
         frame.input := input
         for index, choice in [['Сохранить', 'OK'], ['Отмена', 'Cancel']] {
@@ -90,22 +90,22 @@ class DarkDialog {
     static File(mode := 1, initial := '', title := 'Выбор файла', filter := '') {
         saving := InStr(mode, 'S') > 0
         frame := this.Frame(title, 790)
-        startDir := DirExist(initial) ? initial : A_ScriptDir
+        startDir := DirExist(initial) ? initial : Resources.AppDir
         SplitPath initial, &initialName
-        frame.gui.AddText('x24 y76 w740 h22 c9999A8', 'Папка')
-        address := frame.gui.AddEdit('x24 y104 w566 h34 Background171719 cEEEEF2 -Multi -VScroll', startDir)
+        Theme.Add(frame.gui, 'Text', 'x24 y76 w740 h22 c9999A8', 'Папка')
+        address := Theme.Add(frame.gui, 'Edit', 'x24 y104 w566 h34 Background171719 cEEEEF2 -Multi -VScroll', startDir)
         Theme.SingleLine(address)
         Theme.Button(frame.gui, 'x602 y103 w76 h36', 'Открыть').OnEvent('Click', (*) => Navigate(address.Value))
         Theme.Button(frame.gui, 'x690 y103 w76 h36', '↑ Выше').OnEvent('Click', Up)
-        listing := frame.gui.AddListView('x24 y156 w742 h294 -Hdr -Multi Background1C1C1F cEEEEF2 -LV0x1 -E0x200', ['Имя', 'Тип'])
+        listing := Theme.Add(frame.gui, 'ListView', 'x24 y156 w742 h294 -Hdr -Multi Background1C1C1F cEEEEF2 -LV0x1 -E0x200', ['Имя', 'Тип'])
         Theme.Dark(listing)
         Theme.List(listing, 2)
         listing.ModifyCol(1, 572), listing.ModifyCol(2, 145)
-        frame.gui.AddText('x24 y466 w742 h22 c9999A8', saving ? 'Имя файла' : 'Файл • можно вставить полный путь')
-        filename := frame.gui.AddEdit('x24 y495 w742 h34 Background171719 cEEEEF2 -Multi -VScroll', saving ? initialName : '')
+        Theme.Add(frame.gui, 'Text', 'x24 y466 w742 h22 c9999A8', saving ? 'Имя файла' : 'Файл • можно вставить полный путь')
+        filename := Theme.Add(frame.gui, 'Edit', 'x24 y495 w742 h34 Background171719 cEEEEF2 -Multi -VScroll', saving ? initialName : '')
         Theme.SingleLine(filename)
         frame.filename := filename
-        hint := frame.gui.AddText('x24 y542 w420 h38 c9999A8', filter)
+        hint := Theme.Add(frame.gui, 'Text', 'x24 y542 w420 h38 c9999A8', filter)
         extensions := []
         position := 1
         while RegExMatch(filter, '\*\.(\w+)', &match, position) {
@@ -198,7 +198,7 @@ class DarkDialog {
 
     static Choice(title, choices, current := '') {
         frame := this.Frame(title, 620)
-        list := frame.gui.AddListView('x24 y82 w572 h344 -Hdr -Multi Background1C1C1F cEEEEF2 -LV0x1 -E0x200', ['Вариант'])
+        list := Theme.Add(frame.gui, 'ListView', 'x24 y82 w572 h344 -Hdr -Multi Background1C1C1F cEEEEF2 -LV0x1 -E0x200', ['Вариант'])
         Theme.Dark(list)
         Theme.List(list, 1)
         list.ModifyCol(1, 552)

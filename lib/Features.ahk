@@ -6,9 +6,9 @@ class BinderFeatures {
     }
 
     InitProfile() {
-        this.rootDir := A_ScriptDir '\data'
+        this.rootDir := Resources.AppDir '\data'
         if A_Args.Length && A_Args[1] = '--check'
-            this.rootDir := A_ScriptDir '\work\check-data-' DllCall('GetCurrentProcessId', 'uint')
+            this.rootDir := Resources.AppDir '\work\check-data-' DllCall('GetCurrentProcessId', 'uint')
         DirCreate this.rootDir
         this.appIni := this.rootDir '\app.ini'
         this.profile := IniRead(this.appIni, 'Profiles', 'Current', 'Основной')
@@ -329,10 +329,10 @@ class BinderFeatures {
         if image != '' && FileExist(image) {
             try g.AddPicture('w240 h-1', image)
         }
-        textControl := g.AddText('w300', text = '' ? ' ' : text)
+        textControl := Theme.Add(g, 'Text', 'w300', text = '' ? ' ' : text)
         textControl.Visible := text != ''
         if this.overlayMoving {
-            g.AddText('w300 cAA99FF', 'Перетащи окно • затем нажми «Готово»')
+            Theme.Add(g, 'Text', 'w300 cAA99FF', 'Перетащи окно • затем нажми «Готово»')
             for control in g
                 control.OnEvent('Click', (*) => PostMessage(0xA1, 2, 0, , g))
         } else
@@ -429,14 +429,14 @@ class BinderFeatures {
         d := DarkDialog.Window('Кастомный оверлей', 650)
         Theme.Window(d)
         d.MarginX := 24, d.MarginY := 20
-        d.AddText('x24 y78 w600', 'Название')
-        title := d.AddEdit('w600 Background252527 cEEEEF2', item.name)
-        d.AddText('w600 y+20', 'Текст • {today}, {week}, {norm}, %dis%')
-        body := d.AddEdit('w600 r3 Background252527 cEEEEF2', StrReplace(item.text, '\n', '`n'))
-        d.AddText('w600 y+20', 'Изображение (необязательно)')
-        picture := d.AddEdit('w450 Background252527 cEEEEF2', item.image)
+        Theme.Add(d, 'Text', 'x24 y78 w600', 'Название')
+        title := Theme.Add(d, 'Edit', 'w600 Background252527 cEEEEF2', item.name)
+        Theme.Add(d, 'Text', 'w600 y+20', 'Текст • {today}, {week}, {norm}, %dis%')
+        body := Theme.Add(d, 'Edit', 'w600 r3 Background252527 cEEEEF2', StrReplace(item.text, '\n', '`n'))
+        Theme.Add(d, 'Text', 'w600 y+20', 'Изображение (необязательно)')
+        picture := Theme.Add(d, 'Edit', 'w450 Background252527 cEEEEF2', item.image)
         Theme.Button(d, 'x+10 w140 h30', 'Выбрать…').OnEvent('Click', Browse)
-        d.AddText('xm y+20 w600', 'Клавиши показа / скрытия в игре (необязательно)')
+        Theme.Add(d, 'Text', 'xm y+20 w600', 'Клавиши показа / скрытия в игре (необязательно)')
         key := KeyPicker(d, 'w600 h40', item.key)
         saveButton := Theme.Button(d, 'xm y+25 w180 h38 Default', 'Сохранить', '765DFF')
         saveButton.OnEvent('Click', Commit)

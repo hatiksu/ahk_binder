@@ -11,7 +11,7 @@ class MassPunishments {
         app := this.app, page := 'Массовые наказания'
         app.Card(page, 272, 102, 884, 611)
         app.Label(page, 298, 122, 810, 'Добавить наказания', 13, , 700)
-        this.input := app.window.AddEdit('x298 y187 w610 h80 Multi WantReturn VScroll Background252527 cEEEEF2 -E0x200')
+        this.input := Theme.Add(app.window, 'Edit', 'x298 y187 w610 h80 Multi WantReturn VScroll Background252527 cEEEEF2 -E0x200')
         Theme.Dark(this.input)
         app.pages[page].Push(this.input)
         app.Button(page, 926, 187, 196, 'Добавить в список', this.Add.Bind(this))
