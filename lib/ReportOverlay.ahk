@@ -18,7 +18,7 @@ class ReportOverlay {
                     control.OnEvent('Click', (*) => PostMessage(0xA1, 2, 0, , g))
             }
         } else
-            g.Opt('+E0x20')
+            Theme.Opt(g, '+E0x20')
         if x < -3000 || x > A_ScreenWidth || y < -3000 || y > A_ScreenHeight
             x := 40, y := 60
         try opacity := Max(35, Min(100, Integer(IniRead(app.ini, 'Overlay', 'Opacity', '100'))))

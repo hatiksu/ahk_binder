@@ -336,7 +336,7 @@ class BinderFeatures {
             for control in g
                 control.OnEvent('Click', (*) => PostMessage(0xA1, 2, 0, , g))
         } else
-            g.Opt('+E0x20')
+            Theme.Opt(g, '+E0x20')
         this.overlayWindows.Push({gui: g, index: index, textControl: textControl, text: text})
         if x < -3000 || x > A_ScreenWidth || y < -3000 || y > A_ScreenHeight
             x := 40, y := 60

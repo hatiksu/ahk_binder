@@ -48,7 +48,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.13.2'
+        this.version := '0.13.3'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -182,15 +182,15 @@ class Binder extends BinderView {
         d := DarkDialog.Window(title, 700)
         Theme.Window(d)
         d.MarginX := 24, d.MarginY := 24
-        d.AddText('x24 y78 w650', isBind ? 'Нажми сочетание клавиш' : 'Триггер (например /ltk или .ключ)')
+        Theme.Add(d, 'Text', 'x24 y78 w650', isBind ? 'Нажми сочетание клавиш' : 'Триггер (например /ltk или .ключ)')
         if isBind
             k := KeyPicker(d, 'w650 h40', key)
         else {
-            k := d.AddEdit('w650 h36 Background252527 cEEEEF2 -Multi -VScroll', key)
+            k := Theme.Add(d, 'Edit', 'w650 h36 Background252527 cEEEEF2 -Multi -VScroll', key)
             Theme.Dark(k)
         }
-        d.AddText('w650', 'Текст и действия')
-        t := d.AddEdit('w650 r8 Background252527 cEEEEF2', text)
+        Theme.Add(d, 'Text', 'w650', 'Текст и действия')
+        t := Theme.Add(d, 'Edit', 'w650 r8 Background252527 cEEEEF2', text)
         Theme.Dark(t)
         saveButton := Theme.Button(d, 'w180 h38 y+20 Default', 'Сохранить', '765DFF')
         saveButton.OnEvent('Click', Commit)
@@ -292,7 +292,7 @@ class Binder extends BinderView {
         report := this.config.problems.Length ? this.Join(this.config.problems) : 'Ошибок формата и повторов нет.'
         d := DarkDialog.Window('Диагностика конфига', 830)
         Theme.Window(d)
-        d.AddEdit('x24 y78 w780 r22 ReadOnly Background252527 cEEEEF2', report)
+        Theme.Add(d, 'Edit', 'x24 y78 w780 r22 ReadOnly Background252527 cEEEEF2', report)
         d.Show()
     }
 
@@ -505,12 +505,12 @@ class Binder extends BinderView {
         g := DarkDialog.Window('Проверка триггеров', 780, this.CloseTriggerTest.Bind(this))
         this.testChat := g
         this.testChatHwnd := g.Hwnd
-        g.AddText('x24 y78 w732 h54 cB0B0BD', 'Введи .ку и нажми пробел. Сообщение появится в журнале ниже.`nЭто локальная проверка: текст никуда не отправляется.')
-        this.testInput := g.AddEdit('x24 y150 w732 h40 Background171719 cEEEEF2 -Multi -VScroll')
+        Theme.Add(g, 'Text', 'x24 y78 w732 h54 cB0B0BD', 'Введи .ку и нажми пробел. Сообщение появится в журнале ниже.`nЭто локальная проверка: текст никуда не отправляется.')
+        this.testInput := Theme.Add(g, 'Edit', 'x24 y150 w732 h40 Background171719 cEEEEF2 -Multi -VScroll')
         Theme.SingleLine(this.testInput)
         this.testInputHwnd := this.testInput.Hwnd
-        this.testStatus := g.AddText('x24 y210 w732 h26 cA695EC', 'Отправлено сообщений: 0')
-        this.testOutput := g.AddEdit('x24 y251 w732 h164 ReadOnly Background171719 cEEEEF2')
+        this.testStatus := Theme.Add(g, 'Text', 'x24 y210 w732 h26 cA695EC', 'Отправлено сообщений: 0')
+        this.testOutput := Theme.Add(g, 'Edit', 'x24 y251 w732 h164 ReadOnly Background171719 cEEEEF2')
         Theme.Dark(this.testOutput)
         this.testMessages := []
         Theme.Button(g, 'x24 y438 w180 h38', 'Очистить').OnEvent('Click', (*) => this.ClearTriggerTest())
@@ -810,7 +810,7 @@ RunChecks() {
     if !GameWindow.Matches('Grand Theft Auto V', 'grcWindow') || GameWindow.Matches('Grand Theft Auto V', 'Chrome_WidgetWin_1') || GameWindow.Matches('Majestic Launcher', 'grcWindow')
         throw Error('Автоопределение выбирает неподходящее окно')
     probe := Gui(, 'Тест привязки окна')
-    probe.AddText(, 'Тест')
+    Theme.Add(probe, 'Text', , 'Тест')
     target := GameWindow(app.ini)
     target.Use(probe.Hwnd)
     if target.hwnd != probe.Hwnd || target.mode != 'manual' || target.Active()
@@ -1086,6 +1086,26 @@ RunChecks() {
     Theme.Configure(themeIni)
     if Theme.MapColor('765DFF') != '397DD1' || Theme.family != 'Arial' || Theme.scale != 120
         throw Error('Не загружены тема, шрифт и размер')
+    for themeName in Theme.palettes {
+        IniWrite themeName, themeIni, 'Appearance', 'Theme'
+        Theme.Configure(themeIni)
+        sample := Gui()
+        Theme.Window(sample)
+        Theme.Panel(sample, 'x0 y0 w400 h160', '222224')
+        sampleLabel := Theme.Add(sample, 'Text', 'x20 y20 w300 h28 BackgroundTrans', 'Проверка фона')
+        sampleInput := Theme.Add(sample, 'Edit', 'x20 y70 w300 h28 Background252527', 'Текст')
+        Theme.Dark(sampleInput)
+        Theme.Opt(sampleInput, 'Background252527')
+        for test in [[sampleLabel, 0x138, '222224'], [sampleInput, 0x133, '252527']] {
+            dc := DllCall('GetDC', 'ptr', test[1].Hwnd, 'ptr')
+            DllCall('SendMessageW', 'ptr', sample.Hwnd, 'uint', test[2], 'uptr', dc, 'ptr', test[1].Hwnd, 'ptr')
+            actual := DllCall('GetBkColor', 'ptr', dc, 'uint')
+            DllCall('ReleaseDC', 'ptr', test[1].Hwnd, 'ptr', dc)
+            if actual != Theme.Color(test[3])
+                throw Error('Неверный фон элемента в теме ' themeName)
+        }
+        sample.Destroy()
+    }
     Theme.Configure(app.appIni)
     app.appearance.Reset()
     if app.appearance.scaleField.Value != 100 || app.appearance.opacity.Value != 100
@@ -1144,7 +1164,7 @@ RunChecks() {
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v0.13.2', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.13.3', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')

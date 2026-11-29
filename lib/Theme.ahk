@@ -30,12 +30,29 @@ class Theme {
         return options
     }
     static Add(g, type, options := '', value := '') {
-        return g.Add(type, this.Options(options), value)
+        control := g.Add(type, this.Options(options), value)
+        if type = 'Text' && InStr(options, 'BackgroundTrans') {
+            control.GetPos(&x, &y, &width, &height)
+            loop this.panels.Length {
+                panel := this.panels[this.panels.Length - A_Index + 1]
+                if !DllCall('IsWindow', 'ptr', panel.Hwnd) || panel.Gui.Hwnd != g.Hwnd
+                    continue
+                panel.GetPos(&px, &py, &pw, &ph)
+                if x >= px && y >= py && x + width <= px + pw && y + height <= py + ph {
+                    control.Opt('Background' this.MapColor(this.items[panel.Hwnd].color))
+                    break
+                }
+            }
+        }
+        return control
+    }
+    static Opt(control, options) {
+        control.Opt(this.Options(options))
     }
     static MapColor(color) {
         color := StrUpper(color)
         surface := this.surfaces[this.name]
-        groups := ['|1D1D1F|', '|1B1B1D|', '|19191B|222224|242427|1C1C1F|', '|171719|161618|18181A|252527|', '|303033|3A3A3E|', '|333335|343436|424245|45454F|', '|EEEEF2|EAEAEF|DEDEE7|E6E6ED|', '|A9A9B1|A9A9B3|B8B8C0|8F8F9B|9999A8|9999A5|9393A2|', '|202023|']
+        groups := ['|1D1D1F|', '|1B1B1D|1B1B1E|', '|19191B|19191F|222224|242427|1C1C1F|', '|171719|161618|18181A|252527|', '|303033|303034|3A3A3E|', '|333335|343436|424245|45454F|', '|EEEEF2|EAEAEF|DEDEE7|E6E6ED|', '|A9A9B1|A9A9B3|B8B8C0|8F8F9B|9999A8|9999A5|9393A2|', '|202023|']
         for index, group in groups
             if InStr(group, '|' color '|')
                 return surface[index]
@@ -44,7 +61,7 @@ class Theme {
             return palette[1]
         if InStr('|B7A5FF|B9A5FF|B49FFF|A695EC|AA96FF|B2A4DC|D8C9FF|D8D0FF|B7A4FF|A99AFF|B6A2FF|', '|' StrUpper(color) '|')
             return palette[2]
-        if color = '302848' || color = '50416F'
+        if color = '302848' || color = '50416F' || color = '292338'
             return palette[3]
         return color
     }
