@@ -23,11 +23,15 @@ class Updater {
         app.pages[page] := []
         app.Card(page, 272, 102, 884, 611)
         app.Button(page, 298, 124, 180, '← На главную', (*) => app.ShowPage('Основное'))
-        app.Label(page, 298, 184, 360, 'Установлена версия ' app.version, 12, , 600)
-        this.latest := app.Label(page, 714, 184, 408, 'Новая версия: не проверено', 12, 'B49FFF', 600)
-        this.notes := Theme.Add(app.window, 'Edit', 'x298 y232 w824 h310 Multi ReadOnly VScroll Background252527 cEEEEF2 -E0x200')
-        Theme.Dark(this.notes)
-        app.pages[page].Push(this.notes)
+        app.Card(page, 298, 180, 394, 94, '19191B')
+        app.Card(page, 714, 180, 408, 94, '19191B')
+        app.Label(page, 318, 193, 354, 'Установленная версия', 9, 'A9A9B3')
+        app.Label(page, 318, 222, 354, app.version, 21, , 700, 34)
+        app.Label(page, 734, 193, 368, 'Последняя версия', 9, 'A9A9B3')
+        this.latest := app.Label(page, 734, 222, 368, '-', 21, 'B49FFF', 700, 34)
+        app.Card(page, 298, 292, 824, 250, '19191B')
+        this.notes := ReleaseNotes(app.window, 'x310 y302 w800 h230')
+        app.pages[page].Push(this.notes.host)
         this.checkButton := app.Button(page, 298, 566, 240, 'Проверить обновления', this.Check.Bind(this))
         this.downloadButton := app.Button(page, 554, 566, 260, 'Установить обновление', this.Download.Bind(this), true)
         this.downloadButton.Enabled := false
@@ -64,7 +68,7 @@ class Updater {
     Download(*) {
         if this.busy || this.tag = ''
             return
-        this.destination := this.folder (Resources.standalone ? '\package.ahk' : '\package.zip')
+        this.destination := this.folder '\package.ahk'
         this.status.Text := 'Скачиваю обновление...'
         this.Work('Download')
     }
@@ -79,7 +83,7 @@ class Updater {
             DirCreate this.folder
             if FileExist(this.folder '\state.ini')
                 FileDelete this.folder '\state.ini'
-            command := '"' A_WinDir '\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' Resources.Get('lib\UpdateWorker.ps1') '" -Mode ' mode ' -Folder "' this.folder '" -Package ' (Resources.standalone ? 'Single' : 'Zip')
+            command := '"' A_WinDir '\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' Resources.Get('lib\UpdateWorker.ps1') '" -Mode ' mode ' -Folder "' this.folder '" -Package ' 'Single'
             if mode = 'Download'
                 command .= ' -Tag ' this.tag ' -Destination "' this.destination '"'
             Run command, , 'Hide', &pid
@@ -109,7 +113,7 @@ class Updater {
             this.app.PersistPreferences()
             helper := this.folder '\InstallUpdate.ps1'
             FileCopy Resources.Get('lib\InstallUpdate.ps1'), helper, true
-            command := '"' A_WinDir '\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' helper '" -Folder "' this.folder '" -Root "' Resources.AppDir '" -Tag ' this.tag ' -Ahk "' A_AhkPath '" -ScriptPath "' A_ScriptFullPath '" -Package ' (Resources.standalone ? 'Single' : 'Zip') ' -ParentPID ' DllCall('GetCurrentProcessId', 'uint')
+            command := '"' A_WinDir '\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' helper '" -Folder "' this.folder '" -Root "' Resources.AppDir '" -Tag ' this.tag ' -Ahk "' A_AhkPath '" -ScriptPath "' A_ScriptFullPath '" -Package Single -ParentPID ' DllCall('GetCurrentProcessId', 'uint')
             Run command, , 'Hide'
             ExitApp
         } catch as err
@@ -167,7 +171,7 @@ class Updater {
                 tag := IniRead(statePath, 'State', 'Tag')
                 if !RegExMatch(tag, '^v\d+\.\d+\.\d+$')
                     throw ValueError('Некорректная версия в ответе GitHub')
-                this.latest.Text := 'Последняя версия: ' SubStr(tag, 2)
+                this.latest.Text := SubStr(tag, 2)
                 this.notes.Value := FileRead(this.folder '\notes.txt', 'UTF-8')
                 comparison := Updater.Compare(SubStr(tag, 2), this.app.version)
                 this.tag := comparison > 0 ? tag : ''

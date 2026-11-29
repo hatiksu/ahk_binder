@@ -37,6 +37,7 @@ SetKeyDelay 25, 25
 #Include ..\lib\Clicker.ahk
 #Include ..\lib\TextInput.ahk
 #Include ..\lib\Updater.ahk
+#Include ..\lib\ReleaseNotes.ahk
 #Include ..\lib\Appearance.ahk
 #Include ..\lib\Rules.ahk
 #Include ..\lib\RuleReader.ahk
@@ -48,7 +49,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.13.3'
+        this.version := '0.13.4'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -1164,10 +1165,13 @@ RunChecks() {
         throw Error('Не показана доступная новая версия')
     if !app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Не показано уведомление об обновлении')
+    formattedNotes := ReleaseNotes.Html('## Изменения`n`n**Исправлено** в ' Chr(96) 'Binder.ahk' Chr(96) '`n`n[Поддержка в Discord](https://discord.gg/HhEAgE3XGZ).')
+    if !InStr(formattedNotes, '<h3>Изменения</h3>') || !InStr(formattedNotes, '<code>Binder.ahk</code>') || InStr(formattedNotes, '[Поддержка')
+        throw Error('Описание релиза не отформатировано')
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v0.13.3', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.13.4', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')
