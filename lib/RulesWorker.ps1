@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1') -ErrorAction Stop
 Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Management\Microsoft.PowerShell.Management.psd1') -ErrorAction Stop
 $ProgressPreference = 'SilentlyContinue'
+[Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 Add-Type -Path $Parser
 [IO.Directory]::CreateDirectory($Cache) | Out-Null
@@ -30,16 +31,27 @@ foreach ($topic in $catalogue) {
             $html = [IO.File]::ReadAllText($ImportFile)
             $pages.Add([ForumParser]::Parse($html,$topic.url))
         } else {
+            try {
             $url = $topic.url
             $seen = @{}
             while ($url) {
                 if ($seen.ContainsKey($url) -or $seen.Count -ge 200) { throw 'Не удалось прочитать все страницы темы.' }
                 $seen[$url] = $true
-                $response = Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 20 -Headers @{'User-Agent'='Binder-by-Hatiksu/0.13.0'; Accept='text/html'}
+                $response = Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 10 -Headers @{'User-Agent'='Binder-by-Hatiksu/0.13.0'; Accept='text/html'}
                 if ($response.BaseResponse.ResponseUri.Host -ne 'forum.majestic-rp.ru') { throw 'Форум перенаправил запрос на другой сайт.' }
                 $pages.Add([ForumParser]::Parse($response.Content,$url))
                 $url = [ForumParser]::Next($response.Content,$url,$topic.id)
                 if ($url) { Start-Sleep -Milliseconds 250 }
+            }
+            $kind = 'online'
+            } catch {
+                $previousMeta = Join-Path $Cache ($topic.id + '.ini')
+                if ((Test-Path -LiteralPath $previousMeta) -and ([IO.File]::ReadAllText($previousMeta).Contains('Source=online'))) { throw }
+                if (!$topic.mirror -or ([Uri]$topic.mirror).Host -ne 'majestic.wiki') { throw }
+                $copy = Invoke-WebRequest -UseBasicParsing -Uri $topic.mirror -TimeoutSec 20
+                $pages.Clear()
+                $pages.Add([ForumParser]::ParseMirror($copy.Content))
+                $kind = 'mirror'
             }
         }
         $text = [string]::Join("`n`n",$pages)
@@ -50,7 +62,7 @@ foreach ($topic in $catalogue) {
         }
         $loaded++
         $stamp = [DateTime]::Now.ToString('dd.MM.yyyy HH:mm')
-        $kind = if ($ImportFile) { 'import' } else { 'online' }
+        if ($ImportFile) { $kind = 'import' }
         Save-Text (Join-Path $Cache ($topic.id + '.ini')) "[State]`r`nChecked=$stamp`r`nSource=$kind`r`n"
     } catch {
         $errors++

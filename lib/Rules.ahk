@@ -4,8 +4,8 @@ class Rules {
         this.catalog := []
         for line in StrSplit(FileRead(Resources.Get('rules\catalog.tsv'), 'UTF-8'), '`n', '`r') {
             parts := StrSplit(line, '`t')
-            if parts.Length = 4
-                this.catalog.Push({id: parts[1], short: parts[2], title: parts[3], url: parts[4], text: ''})
+            if parts.Length >= 4
+                this.catalog.Push({id: parts[1], short: parts[2], title: parts[3], url: parts[4], mirror: parts.Length >= 5 ? parts[5] : '', edition: parts.Length >= 6 ? parts[6] : '', text: ''})
         }
         this.cache := app.rootDir '\rules'
         DirCreate this.cache
@@ -26,15 +26,16 @@ class Rules {
         SendMessage 0x1501, 1, StrPtr('Поиск по всем правилам, номеру пункта или слову'), this.query
         this.query.OnEvent('Change', (*) => SetTimer(this.queryCallback, -180))
         this.section := app.Button(page, 794, 122, 328, 'Все разделы ⌄', this.ChooseSection.Bind(this))
-        this.results := app.Add(page, 'ListView', 'x298 y180 w256 h412 -Multi', ['Раздел', 'Совпадение'])
-        app.Columns(this.results, [86, 154])
+        this.results := app.Add(page, 'ListView', 'x298 y180 w326 h412 -Multi', ['Пункт', 'Текст'])
+        app.Columns(this.results, [116, 194])
         this.results.OnEvent('ItemSelect', this.Select.Bind(this))
-        this.heading := app.Label(page, 578, 180, 544, '', 11, , 600, 42)
-        this.body := Theme.Add(app.window, 'Edit', 'x578 y232 w544 h360 Multi ReadOnly VScroll Background252527 cEEEEF2 -E0x200')
+        this.heading := app.Label(page, 648, 180, 474, '', 11, , 600, 42)
+        this.sourceLabel := app.Label(page, 648, 219, 474, '', 8, 'A9A9B3', , 26)
+        this.body := Theme.Add(app.window, 'Edit', 'x648 y250 w474 h342 +0x100 Multi ReadOnly VScroll Background252527 cEEEEF2 -E0x200')
         app.pages[page].Push(this.body)
         app.Button(page, 298, 610, 200, 'Обновить правила', this.Sync.Bind(this))
         app.Button(page, 514, 610, 200, 'Открыть источник', this.OpenSource.Bind(this))
-        app.Button(page, 730, 610, 200, 'Импорт HTML', this.Import.Bind(this))
+        app.Button(page, 730, 610, 200, 'Открыть копию', this.OpenMirror.Bind(this))
         this.status := app.Label(page, 298, 666, 824, '', 9, 'A9A9B3', , 34)
         this.Search()
     }
@@ -48,19 +49,44 @@ class Rules {
     Load() {
         for topic in this.catalog {
             path := this.cache '\' topic.id '.txt'
-            topic.text := FileExist(path) ? FileRead(path, 'UTF-8') : ''
+            bundled := Resources.Get('rules\' topic.id '.txt')
+            topic.text := FileExist(path) ? FileRead(path, 'UTF-8') : FileExist(bundled) ? FileRead(bundled, 'UTF-8') : ''
         }
     }
     static Matches(text, query) {
-        for term in StrSplit(Trim(query), ' ')
-            if term != '' && !InStr(text, term)
+        query := StrReplace(StrLower(query), 'ё', 'е')
+        text := StrReplace(StrLower(text), 'ё', 'е')
+        for term in StrSplit(Trim(query), ' ') {
+            if term = ''
+                continue
+            if RegExMatch(term, '^\d+[.,]\d+(?:\.\d+)*$') {
+                term := StrReplace(term, ',', '.')
+                pattern := '(?<![\d.])' StrReplace(term, '.', '\.') '(?![\d.])'
+                if !RegExMatch(text, pattern)
+                    return false
+            } else if !InStr(text, term)
                 return false
+        }
         return true
     }
+    static Blocks(text) {
+        result := [], position := 1, previous := 1, pointID := 'Введение'
+        while RegExMatch(text, 'm)^(\d+(?:\.\d+)+)(?=[.)]?(?:[ \t]|$))', &match, position) {
+            if match.Pos > previous
+                result.Push({text: SubStr(text, previous, match.Pos - previous), position: previous - 1, number: pointID})
+            previous := match.Pos, position := match.Pos + match.Len, pointID := match[1]
+        }
+        if previous <= StrLen(text)
+            result.Push({text: SubStr(text, previous), position: previous - 1, number: pointID})
+        return result
+    }
     Search(*) {
+        SendMessage 0xB, 0, 0, this.results
         this.results.Delete()
         this.rows := []
-        query := Trim(this.query.Value)
+        query := Trim(RegExReplace(this.query.Value, '\s+', ' '))
+        numbered := RegExMatch(query, '(?<![\d.])(\d+[.,]\d+(?:\.\d+)*)(?![\d.])', &numberMatch) ? StrReplace(numberMatch[1], ',', '.') : ''
+        pending := []
         for index, topic in this.catalog {
             if this.filter && index != this.filter
                 continue
@@ -69,18 +95,31 @@ class Rules {
                 this.results.Add('', topic.short, topic.text = '' ? 'Не загружено' : topic.title)
                 continue
             }
-            offset := 1
-            for block in StrSplit(StrReplace(topic.text, '`r'), '`n`n') {
-                if block != '' && Rules.Matches(topic.title ' ' topic.short ' ' block, query) {
-                    this.rows.Push({index: index, position: offset - 1})
-                    this.results.Add('', topic.short, StrReplace(SubStr(block, 1, 180), '`n', ' '))
+            for block in Rules.Blocks(StrReplace(topic.text, '`r')) {
+                if Rules.Matches(topic.title ' ' topic.short ' ' block.text, query) {
+                    entry := {index: index, position: block.position, number: block.number, text: block.text}
+                    if numbered != '' && block.number != numbered
+                        pending.Push(entry)
+                    else
+                        this.AddResult(entry)
                 }
-                offset += StrLen(block) + 2
             }
         }
-        this.app.Columns(this.results, [86, 154])
+        for entry in pending
+            this.AddResult(entry)
+        this.app.Columns(this.results, [116, 194])
+        SendMessage 0xB, 1, 0, this.results
+        this.results.Redraw()
         if this.rows.Length
-            this.results.Modify(1, 'Select Focus')
+        {
+            rowIndex := 1
+            if query = ''
+                for index, entry in this.rows
+                    if entry.index = this.selected
+                        rowIndex := index
+            this.results.Modify(rowIndex, 'Select Focus')
+            this.Select(this.results, rowIndex, true)
+        }
         else {
             this.heading.Text := 'Совпадений нет'
             this.body.Value := ''
@@ -92,6 +131,26 @@ class Rules {
             this.status.Text := 'Загружено разделов: ' loaded ' из ' this.catalog.Length '. Найдено: ' this.rows.Length '.'
         }
     }
+    AddResult(entry) {
+        this.rows.Push(entry)
+        topic := this.catalog[entry.index]
+        this.results.Add('', entry.number ' ' topic.short, StrReplace(SubStr(Trim(entry.text), 1, 220), '`n', ' '))
+    }
+    Key(key, hwnd) {
+        if hwnd = this.query.Hwnd && (key = 40 || key = 13) {
+            this.results.Focus()
+            return true
+        }
+        if key = 27 && hwnd = this.query.Hwnd {
+            this.query.Value := ''
+            return true
+        }
+        if key = 70 && GetKeyState('Ctrl', 'P') {
+            this.query.Focus()
+            return true
+        }
+        return false
+    }
     Select(control, row, selected) {
         if !selected || row < 1 || row > this.rows.Length
             return
@@ -99,11 +158,14 @@ class Rules {
         this.selected := entry.index
         topic := this.catalog[this.selected]
         this.heading.Text := topic.title
+        verified := FileExist(this.cache '\' topic.id '.txt')
+        source := verified ? IniRead(this.cache '\' topic.id '.ini', 'State', 'Source', 'import') : 'mirror'
+        this.sourceLabel.Text := source = 'online' ? 'Форум. Проверка: ' IniRead(this.cache '\' topic.id '.ini', 'State', 'Checked', '-') : source = 'mirror' ? 'Копия Majestic.wiki от ' (verified ? IniRead(this.cache '\' topic.id '.ini', 'State', 'Checked', '-') : '29.11.2026') : 'Импортированная страница.'
         this.body.Value := topic.text = '' ? 'Текст ещё не загружен. Проверь соединение с форумом или импортируй сохранённую HTML-страницу.' : StrReplace(topic.text, '`n', '`r`n')
         if entry.position {
             prefix := SubStr(topic.text, 1, entry.position)
             position := entry.position + StrLen(prefix) - StrLen(StrReplace(prefix, '`n'))
-            SendMessage 0xB1, position, position, this.body
+            SendMessage 0xB1, position, position + (entry.HasOwnProp('number') ? StrLen(entry.number) : 0), this.body
             SendMessage 0xB7, 0, 0, this.body
         }
     }
@@ -123,6 +185,9 @@ class Rules {
     }
     OpenSource(*) {
         Run this.catalog[this.selected].url
+    }
+    OpenMirror(*) {
+        Run this.catalog[this.selected].mirror != '' ? this.catalog[this.selected].mirror : 'https://majestic.wiki/catalog/rules'
     }
     Import(*) {
         if this.busy
@@ -168,8 +233,10 @@ class Rules {
         this.status.Text := 'Проверено: ' loaded '. Ошибок загрузки: ' errors '.'
         if IniRead(path, 'State', 'Done', '0') = '1' {
             this.Shutdown()
-            this.Load()
-            this.Search()
+            if IniRead(path, 'State', 'Updated', '0') != '0' {
+                this.Load()
+                this.Search()
+            }
             this.status.Text := 'Обновлено разделов: ' IniRead(path, 'State', 'Updated', '0') '. Ошибок загрузки: ' errors '. Проверка каждые 15 минут.'
         }
     }

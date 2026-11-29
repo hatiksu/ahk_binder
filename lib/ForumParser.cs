@@ -68,6 +68,16 @@ public static class ForumParser {
         if (capture >= 0 || posts == 0) throw new FormatException("Форум не вернул тексты правил. Сохранённая копия не изменена.");
         return Clean(output.ToString());
     }
+    public static string ParseMirror(string html) {
+        var result = new StringBuilder();
+        foreach (Match section in Regex.Matches(html, @"<section\b[^>]*id=""rule-[^""]+""[^>]*>(.*?)</section>", RegexOptions.Singleline | RegexOptions.IgnoreCase)) {
+            string value = Regex.Replace(section.Groups[1].Value, @"</?(?:p|div|b|li|br|h[1-6])\b[^>]*>", "\n", RegexOptions.IgnoreCase);
+            value = Regex.Replace(value, "<[^>]+>", "");
+            result.Append(Clean(value)).Append("\n\n");
+        }
+        if (result.Length < 100) throw new FormatException("Копия правил не содержит пунктов.");
+        return Clean(result.ToString());
+    }
     public static string Next(string html, string pageUrl, string topicId) {
         foreach (Match match in Regex.Matches(html, @"<a\b[^>]*>", RegexOptions.IgnoreCase)) {
             string rel = Attribute(match.Value, "rel"), classes = Attribute(match.Value, "class");

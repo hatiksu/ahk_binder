@@ -562,6 +562,8 @@ class Binder extends BinderView {
     }
 
     TestKeyDown(key, lp, msg, hwnd) {
+        if this.HasOwnProp('rules') && this.currentPage = 'Правила' && this.rules.Key(key, hwnd)
+            return 0
         if key = 13 && hwnd = this.testInputHwnd {
             this.RecordTestMessage()
             return 0
@@ -1080,6 +1082,12 @@ RunChecks() {
     app.rules.Search()
     if app.rules.rows.Length != 1 || app.rules.rows[1].index != 1
         throw Error('Не работает поиск по нескольким словам и номеру правила')
+    app.rules.query.Value := '2.2 ОПП'
+    app.rules.Search()
+    if app.rules.rows.Length != 1
+        throw Error('Не работает поиск в формате номер и сокращение')
+    if Rules.Matches('5.100 ОПП', '5.10 ОПП')
+        throw Error('Номер правила совпадает частично')
     app.rules.query.Value := 'нет_такого_слова'
     app.rules.Search()
     if app.rules.rows.Length
@@ -1152,6 +1160,8 @@ CheckClickText(app, page, label) {
 if A_Args.Length && A_Args[1] = '--check'
     RunChecks()
 rootBinder := Binder()
+if A_Args.Length && A_Args[1] = '--rules'
+    rootBinder.rules.Open()
 if A_Args.Length && A_Args[1] = '--profile-ui' {
     uiProfilePoll := WaitForProfileWindow.Bind(rootBinder)
     SetTimer uiProfilePoll, 100

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "8036",
+    "source": "https://majestic.wiki/rules/osnovnye-pravila-proekta",
+    "edition": "101 пункт · редакция 28 ноября 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 101
+  },
+  {
+    "id": "8254",
+    "source": "https://majestic.wiki/rules/pravila-ogrableniy-i-pokhishcheniy",
+    "edition": "51 пункт · редакция 22 ноября 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 51
+  },
+  {
+    "id": "1823529",
+    "source": "https://majestic.wiki/rules/pravila-zakhvata-tsekhov-dilerov",
+    "edition": "16 пунктов · редакция 25 октября 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 16
+  },
+  {
+    "id": "8115",
+    "source": "https://majestic.wiki/rules/pravila-napadeniya-oborony-territorii-forta-zankudo",
+    "edition": "38 пунктов · редакция 14 ноября 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 38
+  },
+  {
+    "id": "8050",
+    "source": "https://majestic.wiki/rules/pravila-ogrableniya-biznesov",
+    "edition": "15 пунктов · редакция 30 августа 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 15
+  },
+  {
+    "id": "123972",
+    "source": "https://majestic.wiki/rules/pravila-perekhvata-postavok",
+    "edition": "65 пунктов · редакция 21 ноября 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 65
+  },
+  {
+    "id": "8843",
+    "source": "https://majestic.wiki/rules/pravila-provedeniya-igrovykh-zakhvatov-teraktov",
+    "edition": "38 пунктов · редакция 14 ноября 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 38
+  },
+  {
+    "id": "1061331",
+    "source": "https://majestic.wiki/rules/obshchie-pravila-semeynykh-organizatsiy",
+    "edition": "31 пункт · редакция 14 ноября 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 31
+  },
+  {
+    "id": "8084",
+    "source": "https://majestic.wiki/rules/pravila-igrovykh-zon",
+    "edition": "6 пунктов · редакция 14 ноября 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 6
+  },
+  {
+    "id": "8048",
+    "source": "https://majestic.wiki/rules/pravila-dlya-liderov-fraktsiy",
+    "edition": "42 пункта · редакция 25 октября 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 42
+  },
+  {
+    "id": "645651",
+    "source": "https://majestic.wiki/rules/pravila-napadeniya-oborony-ostrova-kayo-periko",
+    "edition": "24 пункта · редакция 25 сентября 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 24
+  },
+  {
+    "id": "299735",
+    "source": "https://majestic.wiki/rules/pravila-ogrableniya-bankov",
+    "edition": "20 пунктов · редакция 30 августа 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 20
+  },
+  {
+    "id": "7524",
+    "source": "https://majestic.wiki/rules/pravila-voennogo-polozheniya",
+    "edition": "22 пункта · редакция 6 апреля 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 22
+  },
+  {
+    "id": "166680",
+    "source": "https://majestic.wiki/rules/pravila-proverki-na-storonnee-po",
+    "edition": "15 пунктов · редакция 30 августа 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 15
+  },
+  {
+    "id": "3977",
+    "source": "https://majestic.wiki/rules/pravila-kriminalnykh-organizatsiy",
+    "edition": "49 пунктов · редакция 14 ноября 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 49
+  },
+  {
+    "id": "32490",
+    "source": "https://majestic.wiki/rules/pravila-voyny-za-territoriyu",
+    "edition": "47 пунктов · редакция 15 ноября 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 47
+  },
+  {
+    "id": "8240",
+    "source": "https://majestic.wiki/rules/pravila-voyny-za-materialy",
+    "edition": "23 пункта · редакция 30 августа 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 23
+  },
+  {
+    "id": "8672",
+    "source": "https://majestic.wiki/rules/pravila-gosudarstvennykh-organizatsiy",
+    "edition": "93 пункта · редакция 29 ноября 2026 · официальный форум Majestic",
+    "retrieved": "29.11.2026",
+    "verified_official": false,
+    "sections": 93
+  }
+]
