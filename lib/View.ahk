@@ -101,7 +101,7 @@ class BinderView extends BinderFeatures {
                 options .= ' Background1D1D1F cDEDEE5 -E0x200'
             else if type = 'Text'
                 options .= ' BackgroundTrans'
-            c := this.window.Add(type, options, value)
+            c := Theme.Add(this.window, type, options, value)
             if type = 'Edit'
                 Theme.SingleLine(c)
             if type = 'Edit' || type = 'ListView' || type = 'DropDownList'

@@ -1092,8 +1092,11 @@ RunChecks() {
         sample := Gui()
         Theme.Window(sample)
         Theme.Panel(sample, 'x0 y0 w400 h160', '222224')
-        sampleLabel := Theme.Add(sample, 'Text', 'x20 y20 w300 h28 BackgroundTrans', 'Проверка фона')
-        sampleInput := Theme.Add(sample, 'Edit', 'x20 y70 w300 h28 Background252527', 'Текст')
+        testView := BinderView.Prototype.Clone()
+        testView.window := sample
+        testView.pages := Map('Тест', [])
+        sampleLabel := testView.Label('Тест', 20, 20, 300, 'Проверка фона')
+        sampleInput := testView.RoundedInput('Тест', 20, 70, 300, 40, 'Текст')
         Theme.Dark(sampleInput)
         Theme.Opt(sampleInput, 'Background252527')
         for test in [[sampleLabel, 0x138, '222224'], [sampleInput, 0x133, '252527']] {
