@@ -25,16 +25,22 @@ class RuleReader {
     static Escape(text) {
         return StrReplace(StrReplace(StrReplace(StrReplace(text, '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;')
     }
+    static Format(text) {
+        text := this.Escape(text)
+        text := RegExReplace(text, '\r?\n{2,}', '`n')
+        text := RegExReplace(text, 'i)\|[^\r\n]*?(?=\s(?:Исключение|Примечание|Пояснение|Пример):|[\r\n]|$)', '<span class="penalty">$0</span>')
+        text := RegExReplace(text, 'i)\s*(Исключение|Примечание|Пояснение|Пример):[ \t]*', '<br><span class="label">$1:</span> ')
+        return StrReplace(text, '`n', '<br>')
+    }
     static Html(topic, query, source) {
-        bg := Theme.MapColor('1D1D1F'), card := Theme.MapColor('222224'), edge := Theme.MapColor('424245')
-        accent := Theme.MapColor('B7A5FF'), text := Theme.MapColor('EEEEF2'), muted := Theme.MapColor('A9A9B3')
-        html := '<!doctype html><html><head><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta charset="utf-8"><style>body{margin:0;padding:22px 26px;background:#' bg ';color:#' text ';font-family:' Theme.family ',sans-serif;font-size:' Round(15 * Theme.scale / 100) 'px;line-height:1.7}html{scrollbar-face-color:#' card ';scrollbar-track-color:#' bg ';scrollbar-arrow-color:#' text ';scrollbar-highlight-color:#' edge ';scrollbar-shadow-color:#' bg '}h1{font-size:26px;margin:0 0 10px}p{margin:0;white-space:pre-wrap;word-wrap:break-word}.meta{color:#' muted ';font-size:12px;margin-bottom:24px}.card{background:#' card ';border:1px solid #' edge ';border-radius:12px;padding:22px 26px;margin-bottom:16px}.number{color:#' accent ';font-size:21px;font-weight:bold;margin-bottom:12px}.selected{border:2px solid #' accent '}mark{background:#' accent ';color:#111;padding:1px 3px;border-radius:3px}</style></head><body><div class="meta">' this.Escape(source) '</div>'
+        html := '<!doctype html><html><head><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta charset="utf-8"><style>body{margin:0;padding:12px 18px;background:#0b0b0c;color:#f2f2f2;font-family:' Theme.family ',sans-serif;font-size:' Round(15 * Theme.scale / 100) 'px;line-height:1.65}html{scrollbar-face-color:#38383a;scrollbar-track-color:#151516;scrollbar-arrow-color:#eee;scrollbar-highlight-color:#38383a;scrollbar-shadow-color:#151516}.rule{margin:0 0 4px;word-wrap:break-word}.number{font-weight:600}.penalty,.label{color:#ff533c}.found{background:#201a19}.intro{font-size:17px;font-weight:600;margin:4px 0 8px}</style></head><body>'
         for index, block in Rules.Blocks(topic.text) {
             selected := query != '' && Rules.Matches(topic.short ' ' topic.title ' ' block.text, query)
             body := Trim(block.text)
             if InStr(body, block.number) = 1
                 body := LTrim(SubStr(body, StrLen(block.number) + 1), '. `r`n`t')
-            html .= '<div id="p' index '" class="card' (selected ? ' selected' : '') '"><div class="number">' this.Escape(block.number) '</div><p>' this.Escape(body) '</p></div>'
+            prefix := block.number = 'Введение' ? '' : '<span class="number">' this.Escape(block.number) '</span> '
+            html .= '<div id="p' index '" class="rule' (selected ? ' found' : '') '">' prefix this.Format(body) '</div>'
         }
         return html '</body></html>'
     }

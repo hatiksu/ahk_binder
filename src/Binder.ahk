@@ -48,7 +48,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.13.1'
+        this.version := '0.13.2'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -1066,6 +1066,11 @@ RunChecks() {
     app.rules.Read()
     if !app.rules.HasOwnProp('reader') || !InStr(app.rules.reader.browser.Document.body.innerText, '5.10')
         throw Error('Не открывается оформленный текст правила')
+    formatted := RuleReader.Format('Правило | WARN. Исключение: текст`nПримечание: ещё текст')
+    if !InStr(formatted, 'class="penalty"') || !InStr(formatted, 'class="label"')
+        throw Error('Не выделяются наказания и пояснения')
+    if InStr(RuleReader.Html({title: 'Тест', text: '1.1`nТекст'}, '', 'Сохранённая копия'), 'Сохранённая копия')
+        throw Error('В тексте осталась служебная подпись')
     if InStr(RuleReader.Html({title: 'Тест', text: '1.1`n<script>alert(1)</script>'}, '', ''), '<script>')
         throw Error('HTML правил не экранирован')
     app.rules.reader.gui.Show('NoActivate w1000 h700')
@@ -1137,7 +1142,7 @@ RunChecks() {
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v0.13.1', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.13.2', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')

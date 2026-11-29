@@ -29,10 +29,9 @@ class Rules {
         this.results := app.Add(page, 'ListView', 'x298 y180 w824 h412 -Multi', ['Раздел правил'])
         app.Columns(this.results, [808])
         this.results.OnEvent('ItemSelect', this.Select.Bind(this))
-        this.results.OnEvent('DoubleClick', (*) => this.Read())
+        this.results.OnEvent('Click', this.ClickRule.Bind(this))
         app.Button(page, 298, 610, 200, 'Обновить правила', this.Sync.Bind(this))
         app.Button(page, 514, 610, 200, 'Открыть источник', this.OpenSource.Bind(this))
-        app.Button(page, 730, 610, 260, 'Читать правила', this.Read.Bind(this), true)
         this.status := app.Label(page, 298, 666, 824, '', 9, 'A9A9B3', , 34)
         this.Search()
     }
@@ -133,6 +132,10 @@ class Rules {
         this.results.Add('', entry.number ' ' topic.short ' - ' StrReplace(SubStr(Trim(entry.text), StrLen(entry.number) + 1, 130), '`n', ' '))
     }
     Key(key, hwnd) {
+        if hwnd = this.results.Hwnd && key = 13 {
+            this.Read()
+            return true
+        }
         if hwnd = this.query.Hwnd && (key = 40 || key = 13) {
             this.results.Focus()
             return true
@@ -153,6 +156,10 @@ class Rules {
         entry := this.rows[row]
         this.selected := entry.index
         topic := this.catalog[this.selected]
+    }
+    ClickRule(control, row) {
+        if row > 0
+            this.Read()
     }
     Read(*) {
         row := this.results.GetNext()
