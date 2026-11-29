@@ -21,6 +21,7 @@ SetWorkingDir A_ScriptDir
 SendMode 'Event'
 SetKeyDelay 25, 25
 
+#Include lib\Resources.ahk
 #Include lib\Icons.ahk
 #Include lib\Theme.ahk
 #Include lib\Controls.ahk
@@ -35,13 +36,18 @@ SetKeyDelay 25, 25
 #Include lib\MassPunishments.ahk
 #Include lib\Clicker.ahk
 #Include lib\TextInput.ahk
+#Include lib\Updater.ahk
+#Include lib\Appearance.ahk
 #Include lib\Features.ahk
 #Include lib\View.ahk
+Resources.Prepare()
+
 class Binder extends BinderView {
     __New() {
         this.InitProfile()
-        this.version := '0.11.1'
-        this.history := ReleaseHistory.Load(A_ScriptDir '\CHANGELOG.md')
+        Theme.Configure(this.appIni)
+        this.version := '0.12.0'
+        this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
             this.gender := 'male'
@@ -62,16 +68,18 @@ class Binder extends BinderView {
         OnMessage(0x100, this.testKeyHandler)
         for gender in ['male', 'female'] {
             if !FileExist(this.dir '\' gender '.txt')
-                FileCopy A_ScriptDir '\configs\' gender '.txt', this.dir '\' gender '.txt'
+                FileCopy Resources.Get('configs\' gender '.txt'), this.dir '\' gender '.txt'
         }
         this.Load()
         this.entry := EntryCommands(this)
         this.mass := MassPunishments(this)
         this.clicker := Clicker(this)
+        this.updater := Updater(this)
+        this.appearance := Appearance(this)
         this.Build()
         this.Activate()
-        if FileExist(A_ScriptDir '\assets\Binder.ico')
-            TraySetIcon A_ScriptDir '\assets\Binder.ico'
+        if FileExist(Resources.Get('assets\Binder.ico'))
+            TraySetIcon Resources.Get('assets\Binder.ico')
         A_IconTip := 'Binder by Hatiksu'
         A_TrayMenu.Delete()
         A_TrayMenu.Add 'Открыть Binder by Hatiksu', (*) => this.window.Show()
@@ -82,6 +90,7 @@ class Binder extends BinderView {
         if !(A_Args.Length && A_Args[1] = '--check')
         {
             SetTimer this.DailyRefresh.Bind(this), 60000
+            SetTimer this.updater.Startup.Bind(this.updater), -2000
             this.reportWatcher := ReportCounter(this)
         }
     }
@@ -113,6 +122,12 @@ class Binder extends BinderView {
     }
 
     Load() {
+        this.favorites := Map()
+        if FileExist(this.dir '\favorites-' this.gender '.txt')
+            for key in StrSplit(FileRead(this.dir '\favorites-' this.gender '.txt', 'UTF-8'), '`n', '`r')
+                if key != ''
+                    this.favorites[key] := true
+        this.favoriteOnly := this.HasOwnProp('favoriteOnly') ? this.favoriteOnly : false
         this.config := this.Parse(FileRead(this.dir '\' this.gender '.txt', 'UTF-8'))
         this.configRevision := this.HasOwnProp('configRevision') ? this.configRevision + 1 : 1
         if this.HasOwnProp('category')
@@ -580,7 +595,7 @@ RunChecks() {
     if app.registered.Length != app.config.entries.Length
         throw Error('Not all triggers registered')
     for gender in ['male', 'female'] {
-        original := FileRead(A_ScriptDir '\configs\' gender '.txt', 'UTF-8')
+        original := FileRead(Resources.Get('configs\' gender '.txt'), 'UTF-8')
         parsed := app.Parse(original)
         if StrReplace(original, '`r') != StrReplace(app.Join(parsed.lines), '`r')
             throw Error('Round-trip changed ' gender)
@@ -845,7 +860,7 @@ RunChecks() {
         throw Error('Не работает тёмный выбор варианта')
     SetTimer(ChooseTestFile, -100)
     selected := DarkDialog.File(1, '', 'Выбор конфига', 'Триггеры (*.txt)')
-    if selected != A_ScriptDir '\configs\male.txt'
+    if selected != Resources.Get('configs\male.txt')
         throw Error('Не работает тёмный выбор файла')
     app.CreateOverlay(0, app.ReportOverlayText(app.ReportCounts()), '', 40, 60)
     overlayHandle := app.overlayWindows[1].gui.Hwnd
@@ -1018,6 +1033,68 @@ RunChecks() {
         app.clicker.Stop()
         Critical 'Off'
     }
+    app.search.Value := ''
+    app.category.Choose(1)
+    app.favoriteOnly := false
+    app.Refresh()
+    favoriteKey := app.rows[1].key
+    app.list.Modify(1, 'Select Focus')
+    app.ToggleFavorite()
+    if !app.favorites.Has(favoriteKey)
+        throw Error('Триггер не добавлен в избранное')
+    app.ToggleFavoriteFilter()
+    if app.rows.Length != 1 || app.rows[1].key != favoriteKey
+        throw Error('Неверно работает фильтр избранного')
+    app.Load()
+    if !app.favorites.Has(favoriteKey)
+        throw Error('Избранное не сохранилось после загрузки профиля')
+    app.list.Modify(1, 'Select Focus')
+    app.ToggleFavorite()
+    if app.rows.Length != 0
+        throw Error('Триггер не удалён из избранного')
+    app.ToggleFavoriteFilter()
+    themeIni := app.rootDir '\theme-test.ini'
+    IniWrite 'Синяя', themeIni, 'Appearance', 'Theme'
+    IniWrite 'Arial', themeIni, 'Appearance', 'Font'
+    IniWrite '120', themeIni, 'Appearance', 'Scale'
+    Theme.Configure(themeIni)
+    if Theme.MapColor('765DFF') != '397DD1' || Theme.family != 'Arial' || Theme.scale != 120
+        throw Error('Не загружены тема, шрифт и размер')
+    Theme.Configure(app.appIni)
+    app.appearance.Reset()
+    if app.appearance.scaleField.Value != 100 || app.appearance.opacity.Value != 100
+        throw Error('Не сбрасывается оформление')
+    IniWrite 35, app.ini, 'Overlay', 'Opacity'
+    opacityHUD := ReportOverlay(app, 40, 60)
+    if !DllCall('GetLayeredWindowAttributes', 'ptr', opacityHUD.gui.Hwnd, 'uint*', &colorKey := 0, 'uchar*', &alpha := 0, 'uint*', &layerFlags := 0) || alpha != 89 || layerFlags != 3
+        throw Error('Не применяется прозрачность счётчика')
+    opacityHUD.gui.Destroy()
+    IniWrite 100, app.ini, 'Overlay', 'Opacity'
+    if Updater.Compare('0.12.0', '0.11.9') != 1 || Updater.Compare('0.9.0', '0.10.0') != -1 || Updater.Compare('1.0.0', '1.0.0') != 0
+        throw Error('Неверное сравнение версий')
+    rejected := false
+    try Updater.Compare('latest', '0.12.0')
+    catch ValueError
+        rejected := true
+    if !rejected
+        throw Error('Принята некорректная версия')
+    app.updater.folder := app.rootDir '\update-test'
+    DirCreate app.updater.folder
+    FileAppend 'Описание обновления', app.updater.folder '\notes.txt', 'UTF-8'
+    IniWrite 'ready', app.updater.folder '\state.ini', 'State', 'Result'
+    IniWrite 'v0.13.0', app.updater.folder '\state.ini', 'State', 'Tag'
+    app.updater.Poll()
+    if app.updater.tag != 'v0.13.0' || !app.updater.downloadButton.Enabled || app.updater.notes.Value != 'Описание обновления'
+        throw Error('Не показана доступная новая версия')
+    IniWrite 'v0.12.0', app.updater.folder '\state.ini', 'State', 'Tag'
+    app.updater.Poll()
+    if app.updater.tag != '' || app.updater.downloadButton.Enabled
+        throw Error('Предложена повторная загрузка текущей версии')
+    IniWrite 'error', app.updater.folder '\state.ini', 'State', 'Result'
+    IniWrite 'Нет сети', app.updater.folder '\state.ini', 'State', 'Message'
+    app.updater.Poll()
+    if !InStr(app.updater.status.Text, 'Нет сети') || app.updater.busy
+        throw Error('Не обработана ошибка обновления')
     FileAppend 'OK: mass commands, duplicates, invalid input, frozen queue and cancellation`n', '*'
     FileAppend 'OK: native button events, pages, Change Log, dark lists, categories, key capture, reports, overlays, settings`n', '*'
     ExitApp
@@ -1026,7 +1103,7 @@ RunChecks() {
         CheckClick(DarkDialog.last.buttons[1])
     }
     ChooseTestFile() {
-        DarkDialog.last.filename.Value := A_ScriptDir '\configs\male.txt'
+        DarkDialog.last.filename.Value := Resources.Get('configs\male.txt')
         CheckClick(DarkDialog.last.buttons[1])
     }
     ChooseEMS() {

@@ -325,7 +325,7 @@ class BinderFeatures {
         g := Gui('+AlwaysOnTop -Caption +ToolWindow +E0x08000000', 'Binder by Hatiksu • оверлей')
         Theme.Window(g)
         g.MarginX := 16, g.MarginY := 12
-        g.SetFont('s11 w600 cD8D0FF')
+        Theme.Font(g, 's11 w600 cD8D0FF')
         if image != '' && FileExist(image) {
             try g.AddPicture('w240 h-1', image)
         }

@@ -24,15 +24,15 @@ class ScrollPage {
         g := this.content
         y := this.nextY
         panel := Theme.Panel(g, 'x0 y' y ' w' this.contentWidth ' h100', '222224')
-        g.SetFont('s18 w700 cB7A4FF')
+        Theme.Font(g, 's18 w700 cB7A4FF')
         g.AddText('x24 y' (y + 20) ' w' (this.contentWidth - 48) ' h32 Background222224', title)
         cursor := y + 64
         if metadata != '' {
-            g.SetFont('s9 w400 c9393A2')
+            Theme.Font(g, 's9 w400 c9393A2')
             g.AddText('x24 y' cursor ' w' (this.contentWidth - 48) ' h22 Background222224', metadata)
             cursor += 33
         }
-        g.SetFont('s10 w400 cCCCCD6')
+        Theme.Font(g, 's10 w400 cCCCCD6')
         for text in lines {
             label := g.AddText('x24 y' cursor ' w' (this.contentWidth - 52) ' Background222224', text)
             label.GetPos(, , , &labelHeight)

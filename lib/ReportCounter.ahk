@@ -52,7 +52,7 @@ class ReportCounter {
             this.game := hwnd
         }
         if !this.HasOwnProp('pid') {
-            Run '"' A_AhkPath '" /ErrorStdOut "' A_ScriptDir '\lib\ReportWorker.ahk" ' DllCall('GetCurrentProcessId', 'uint') ' 0 "' this.path '"', , 'Hide', &pid
+            Run '"' A_AhkPath '" /ErrorStdOut "' Resources.Get('lib\ReportWorker.ahk') '" ' DllCall('GetCurrentProcessId', 'uint') ' 0 "' this.path '"', , 'Hide', &pid
             this.pid := pid
             this.workerHandle := DllCall('OpenProcess', 'uint', 0x100001, 'int', false, 'uint', pid, 'ptr')
         }

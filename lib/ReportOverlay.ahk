@@ -21,8 +21,11 @@ class ReportOverlay {
             g.Opt('+E0x20')
         if x < -3000 || x > A_ScreenWidth || y < -3000 || y > A_ScreenHeight
             x := 40, y := 60
+        try opacity := Max(35, Min(100, Integer(IniRead(app.ini, 'Overlay', 'Opacity', '100'))))
+        catch
+            opacity := 100
         if !app.overlayMoving
-            WinSetTransColor '010203', g
+            WinSetTransColor '010203 ' Round(255 * opacity / 100), g
         g.Show((A_Args.Length && A_Args[1] = '--check' ? 'Hide ' : 'NoActivate ') 'w' this.width ' h' this.height ' x' x ' y' y)
     }
     Label(x, y, w, text, size, color, h := 20) {

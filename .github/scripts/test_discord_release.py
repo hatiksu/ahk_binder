@@ -15,6 +15,15 @@ class ReleaseMessageTests(unittest.TestCase):
         self.assertIn('.zip', embed['fields'][0]['value'])
         self.assertTrue(embed['fields'][-1]['value'].endswith(').'))
 
+    def test_single_file_is_preferred_for_new_releases(self):
+        release = self.release()
+        release['tag_name'] = 'v0.12.0'
+        self.assertIsNone(discord_release.download_asset(release))
+        release['assets'].append({'name': 'Binder-by-Hatiksu.ahk', 'state': 'uploaded', 'browser_download_url': 'https://github.com/hatiksu/ahk_binder/releases/download/v0.12.0/Binder-by-Hatiksu.ahk'})
+        field = discord_release.payload(release)['embeds'][0]['fields'][0]['value']
+        self.assertIn('Скачать биндер .ahk', field)
+        self.assertIn('.ahk)', field)
+
     def test_description_limit_and_formatting(self):
         embed = discord_release.payload(self.release('### Изменения\n' + 'Текст ' * 1000))['embeds'][0]
         self.assertLessEqual(len(embed['description']), 4096)

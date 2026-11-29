@@ -9,6 +9,17 @@ from urllib.parse import quote, urlparse, urlunparse, parse_qsl, urlencode
 from urllib.request import Request, urlopen
 SUPPORT = 'https://discord.gg/HhEAgE3XGZ'
 
+def download_asset(release):
+    assets = [a for a in release.get('assets', []) if a.get('state') == 'uploaded']
+    single = next((a for a in assets if a['name'] == 'Binder-by-Hatiksu.ahk'), None)
+    if single:
+        return single
+    version = release['tag_name'].removeprefix('v').split('.')
+    if len(version) == 3 and all(part.isdigit() for part in version) and tuple(map(int, version)) >= (0, 12, 0):
+        return None
+    return next((a for a in assets if a['name'].startswith('Binder-by-Hatiksu-v') and a['name'].endswith('.zip')), None)
+
+
 def payload(release):
     version = release['tag_name'].removeprefix('v')
     description = (release.get('body') or 'Новая версия биндера уже доступна.').strip()
@@ -16,9 +27,9 @@ def payload(release):
     description = re.sub('(?m)^#{1,6}\\s+(.+)$', '**\\1**', description)
     if len(description) > 3500:
         description = description[:3400].rstrip() + '\n\nПолное описание доступно на странице релиза.'
-    archive = next((a for a in release.get('assets', []) if a['name'].startswith('Binder-by-Hatiksu-v') and a['name'].endswith('.zip') and (a.get('state') == 'uploaded')), None)
+    archive = download_asset(release)
     download = archive['browser_download_url'] if archive else release['html_url']
-    embed = {'title': 'Binder by Hatiksu ' + version, 'url': release['html_url'], 'description': description, 'color': 7757311, 'fields': [{'name': 'Скачать', 'value': f'[Архив с биндером]({download})', 'inline': True}, {'name': 'GitHub', 'value': f"[Открыть релиз]({release['html_url']})", 'inline': True}, {'name': 'Поддержка', 'value': f'[Поддержка в Discord]({SUPPORT}).'}]}
+    embed = {'title': 'Binder by Hatiksu ' + version, 'url': release['html_url'], 'description': description, 'color': 7757311, 'fields': [{'name': 'Скачать', 'value': f"[{'Скачать биндер .ahk' if archive and archive['name'].endswith('.ahk') else 'Архив с биндером'}]({download})", 'inline': True}, {'name': 'GitHub', 'value': f"[Открыть релиз]({release['html_url']})", 'inline': True}, {'name': 'Поддержка', 'value': f'[Поддержка в Discord]({SUPPORT}).'}]}
     if release.get('published_at'):
         embed['timestamp'] = release['published_at']
     return {'username': 'Binder by Hatiksu', 'allowed_mentions': {'parse': []}, 'embeds': [embed]}
@@ -57,12 +68,12 @@ def main():
         if release.get('draft') or release.get('prerelease'):
             print('Черновики и предварительные версии не публикуются.')
             return
-        if any((a.get('state') == 'uploaded' and a['name'].startswith('Binder-by-Hatiksu-v') and a['name'].endswith('.zip') for a in release.get('assets', []))):
+        if download_asset(release):
             send(webhook, payload(release))
             return
         if attempt < 24:
             time.sleep(5)
-    raise ValueError('Архив релиза ещё не загружен. Запустите workflow повторно после загрузки ZIP')
+    raise ValueError('Файл релиза ещё не загружен. Запустите workflow после загрузки биндера')
 if __name__ == '__main__':
     try:
         main()

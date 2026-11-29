@@ -40,6 +40,7 @@ class Icons {
     }
 
     static Draw(dc, name, x, y, size, color := 'B7B4C7') {
+        color := Theme.MapColor(color)
         this.Init()
         DllCall('gdiplus\GdipCreateFromHDC', 'ptr', dc, 'ptr*', &graphics := 0)
         DllCall('gdiplus\GdipSetSmoothingMode', 'ptr', graphics, 'int', 4)

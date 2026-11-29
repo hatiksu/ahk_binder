@@ -6,6 +6,37 @@ class Theme {
     static listColumns := Map()
     static listData := Map()
 
+    static palettes := Map('Фиолетовая', ['765DFF', 'B7A5FF', '302848'], 'Синяя', ['397DD1', '9AC7FF', '20354E'], 'Зелёная', ['287D64', '9CDEC5', '203B32'], 'Янтарная', ['9C641F', 'F5CF92', '403321'])
+    static name := 'Фиолетовая'
+    static family := 'Segoe UI'
+    static scale := 100
+    static Configure(ini) {
+        name := IniRead(ini, 'Appearance', 'Theme', 'Фиолетовая')
+        this.name := this.palettes.Has(name) ? name : 'Фиолетовая'
+        family := IniRead(ini, 'Appearance', 'Font', 'Segoe UI')
+        this.family := InStr('|Segoe UI|Arial|Tahoma|Verdana|Consolas|', '|' family '|') ? family : 'Segoe UI'
+        try this.scale := Max(85, Min(120, Integer(IniRead(ini, 'Appearance', 'Scale', '100'))))
+        catch
+            this.scale := 100
+    }
+    static MapColor(color) {
+        palette := this.palettes[this.name]
+        if color = '765DFF' || color = '876FFF' || color = '8870FF' || color = '9B85FF'
+            return palette[1]
+        if InStr('|B7A5FF|B9A5FF|B49FFF|A695EC|AA96FF|B2A4DC|D8C9FF|D8D0FF|B7A4FF|A99AFF|B6A2FF|', '|' StrUpper(color) '|')
+            return palette[2]
+        if color = '302848' || color = '50416F'
+            return palette[3]
+        return color
+    }
+    static Font(control, options := '', family := '') {
+        if RegExMatch(options, '(?:^|\s)s(\d+(?:\.\d+)?)', &size)
+            options := SubStr(options, 1, size.Pos(1) - 1) Round(Number(size[1]) * this.scale / 100, 1) SubStr(options, size.Pos(1) + size.Len(1))
+        if RegExMatch(options, '(?:^|\s)c([0-9A-Fa-f]{6})', &color)
+            options := StrReplace(options, color[1], this.MapColor(color[1]))
+        control.SetFont(options, family = '' ? this.family : family)
+    }
+
     static Button(g, options, text, color := '303033') {
         c := g.AddButton(options ' +0x4000000', text)
         c.SetFont('w600')
@@ -45,7 +76,7 @@ class Theme {
     }
 
     static Color(hex) {
-        n := Integer('0x' hex)
+        n := Integer('0x' this.MapColor(hex))
         return ((n & 255) << 16) | (n & 65280) | ((n >> 16) & 255)
     }
 
@@ -200,7 +231,7 @@ class Theme {
 
     static Window(g) {
         g.BackColor := '1D1D1F'
-        g.SetFont('s10 cEAEAEF', 'Segoe UI')
+        this.Font(g, 's10 cEAEAEF')
         dark := Buffer(4, 0)
         NumPut('int', 1, dark)
         DllCall('dwmapi\DwmSetWindowAttribute', 'ptr', g.Hwnd, 'uint', 20, 'ptr', dark, 'uint', 4)

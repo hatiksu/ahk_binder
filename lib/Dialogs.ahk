@@ -7,7 +7,7 @@ class DarkDialog {
         Theme.Window(g)
         g.MarginX := 24, g.MarginY := 22
         heading := g.AddText('x24 y23 w' (width - 88) ' h30 BackgroundTrans', title)
-        heading.SetFont('s15 w600')
+        Theme.Font(heading, 's15 w600')
         heading.OnEvent('Click', (*) => PostMessage(0xA1, 2, 0, , g))
         close := Theme.Button(g, 'x' (width - 51) ' y22 w27 h27 -Tabstop', '×', '252527')
         return {gui: g, owner: owner, close: close, width: width, buttons: []}

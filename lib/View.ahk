@@ -7,7 +7,7 @@ class BinderView extends BinderFeatures {
         g.AddText('x245 y0 w1 h746 Background333335', '')
         logo := Theme.Button(g, 'x24 y22 w30 h30 -Tabstop', 'H', '765DFF')
         brand := g.AddText('x65 y22 w175 h34 BackgroundTrans', 'Binder by Hatiksu')
-        brand.SetFont('s15 w700 italic')
+        Theme.Font(brand, 's15 w700 italic')
         brand.OnEvent('Click', (*) => PostMessage(0xA1, 2, 0, , g))
         this.profileButton := Theme.Button(g, 'x18 y80 w210 h44', '● ' this.profile ' ⌄', '18181A')
         this.profileButton.OnEvent('Click', this.ProfileMenu.Bind(this))
@@ -30,7 +30,7 @@ class BinderView extends BinderFeatures {
             this.pages[name] := []
         }
         this.pageTitle := g.AddText('x272 y25 w740 h30 BackgroundTrans', 'Основное')
-        this.pageTitle.SetFont('s17 w700')
+        Theme.Font(this.pageTitle, 's17 w700')
         this.pageTitle.OnEvent('Click', (*) => PostMessage(0xA1, 2, 0, , g))
         this.pageSubtitle := g.AddText('x272 y61 w760 h22 cA9A9B1 BackgroundTrans', '')
         Theme.Button(g, 'x1090 y22 w27 h26 -Tabstop', '−', '19191B').OnEvent('Click', (*) => g.Minimize())
@@ -46,6 +46,8 @@ class BinderView extends BinderFeatures {
         this.BuildSettings()
         this.BuildOverlayPage()
         this.BuildReports()
+        this.updater.Build()
+        this.appearance.Build()
         this.pages['Change Log'] := []
         this.BuildChangelog()
         this.pages['Гайд'] := []
@@ -79,7 +81,7 @@ class BinderView extends BinderFeatures {
                 this.pages[page].Push(panel)
                 for index, title in value {
                     label := this.window.AddText('x' (x + 14) ' y' (y + 9) ' w100 h22 Background242427 cA9A9B7', title)
-                    label.SetFont('s9 w600')
+                    Theme.Font(label, 's9 w600')
                     labels.Push(label)
                     this.pages[page].Push(label)
                 }
@@ -143,8 +145,8 @@ class BinderView extends BinderFeatures {
             this.pages[page].Push(icon)
             x += 30, w -= 30, text := decoded.label
         }
-        c := this.Add(page, 'Text', 'x' x ' y' y ' w' w ' h' h ' c' color, text)
-        c.SetFont('s' size ' w' weight)
+        c := this.Add(page, 'Text', 'x' x ' y' y ' w' w ' h' h ' c' Theme.MapColor(color), text)
+        Theme.Font(c, 's' size ' w' weight)
         return c
     }
 
@@ -187,7 +189,7 @@ class BinderView extends BinderFeatures {
         this.triggerStat := values[1], this.todayStat := values[2], this.weekStat := values[3]
         this.Label(page, 298, 219, 700, 'Быстрые действия', 13, , 700)
         this.Button(page, 298, 254, 170, '▤ Change Log', (*) => this.ShowPage('Change Log'))
-        this.Button(page, 480, 254, 170, '↻ Обновления', (*) => Run('https://github.com/hatiksu/ahk_binder/releases'))
+        this.Button(page, 480, 254, 170, '↻ Обновления', this.updater.Open.Bind(this.updater))
         this.Button(page, 662, 254, 170, '◉ Discord', (*) => Run('https://discord.gg/HhEAgE3XGZ'), true)
         this.Button(page, 844, 254, 170, 'ⓘ Пройти гайд', this.Guide.Bind(this))
         this.Label(page, 298, 322, 700, '⌁ Рабочее пространство', 13, , 700)
@@ -216,8 +218,9 @@ class BinderView extends BinderFeatures {
     BuildTriggers() {
         page := 'Триггеры'
         this.Card(page, 272, 102, 884, 611)
-        this.search := this.Add(page, 'Edit', 'x298 y127 w360 h32', '')
+        this.search := this.Add(page, 'Edit', 'x298 y127 w244 h32', '')
         SendMessage 0x1501, 1, StrPtr('Поиск триггера, текста или категории…'), this.search
+        this.favoriteFilter := this.Button(page, 554, 126, 108, 'Избранное', this.ToggleFavoriteFilter.Bind(this), false, 34)
         this.searchRefresh := this.Refresh.Bind(this)
         this.search.OnEvent('Change', this.ScheduleSearch.Bind(this))
         categories := ['Все категории'], seen := Map()
@@ -235,11 +238,12 @@ class BinderView extends BinderFeatures {
         this.list.OnEvent('DoubleClick', (*) => this.EditTrigger())
         this.triggerEmpty := this.Label(page, 350, 338, 730, 'Ничего не найдено. Попробуй другой запрос или категорию.', 11, '9999A8', , 60)
         this.triggerEmpty.Opt('Center')
-        this.Button(page, 298, 615, 150, '+ Добавить', (*) => this.EditTrigger(true), true)
-        this.Button(page, 460, 615, 125, 'Изменить', (*) => this.EditTrigger())
-        this.Button(page, 597, 615, 120, 'Удалить', (*) => this.DeleteTrigger())
-        this.Button(page, 729, 615, 132, 'Проверить', (*) => this.OpenTriggerTest())
-        this.Button(page, 873, 615, 257, 'Диагностика конфига', (*) => this.Diagnostics())
+        this.Button(page, 298, 615, 110, '+ Добавить', (*) => this.EditTrigger(true), true)
+        this.Button(page, 420, 615, 100, 'Изменить', (*) => this.EditTrigger())
+        this.Button(page, 532, 615, 95, 'Удалить', (*) => this.DeleteTrigger())
+        this.Button(page, 639, 615, 110, 'Проверить', (*) => this.OpenTriggerTest())
+        this.Button(page, 913, 615, 217, 'Диагностика конфига', (*) => this.Diagnostics())
+        this.Button(page, 761, 615, 140, 'В избранное', this.ToggleFavorite.Bind(this))
         this.count := this.Label(page, 300, 675, 820, '', 9, '8F8F9B')
     }
 
@@ -275,6 +279,7 @@ class BinderView extends BinderFeatures {
         this.Button(page, 322, 394, 240, 'Открыть папку профиля', (*) => Run(this.dir))
         this.Button(page, 298, 488, 404, 'Сохранить настройки', (*) => this.SaveSettings(), true)
         this.restartButton := this.Button(page, 718, 488, 412, '↻ Перезапустить биндер', this.Restart.Bind(this))
+        this.Button(page, 298, 550, 404, 'Оформление', (*) => this.ShowPage('Оформление'))
     }
 
     BuildOverlayPage() {
@@ -389,7 +394,7 @@ class BinderView extends BinderFeatures {
                 'Кликер', 'Автоматические нажатия мыши в любом приложении',
                 'Массовые наказания', 'Отправка команд по списку ID с интервалом в секунду',
                 'Репорты', 'Дневная норма, история и статистика', 'Настройки', 'Настройки ввода и текущего профиля',
-                'Change Log', 'История обновлений Binder by Hatiksu', 'Гайд', 'Как настроить и использовать Binder by Hatiksu', 'Команды при входе', 'Один бинд для выбранных команд')
+                'Оформление', 'Тема, шрифт и прозрачность счётчика', 'Обновления', 'Проверка версии и загрузка обновлений', 'Change Log', 'История обновлений Binder by Hatiksu', 'Гайд', 'Как настроить и использовать Binder by Hatiksu', 'Команды при входе', 'Один бинд для выбранных команд')
             this.pageTitle.Text := name
             this.pageSubtitle.Text := subtitles[name]
             if name = 'Триггеры'
@@ -421,6 +426,28 @@ class BinderView extends BinderFeatures {
             this.ShowPage(target)
     }
 
+    ToggleFavoriteFilter(*) {
+        this.favoriteOnly := !this.favoriteOnly
+        Theme.Select(this.favoriteFilter, this.favoriteOnly)
+        this.Refresh()
+    }
+    ToggleFavorite(*) {
+        row := this.list.GetNext()
+        if !row || row > this.rows.Length
+            return
+        key := this.rows[row].key
+        if this.favorites.Has(key)
+            this.favorites.Delete(key)
+        else
+            this.favorites[key] := true
+        text := ''
+        for key in this.favorites
+            text .= key '`n'
+        this.Write(this.dir '\favorites-' this.gender '.txt', text)
+        this.listSignature := ''
+        this.Refresh()
+    }
+
     Refresh() {
         if this.refreshing {
             SetTimer this.searchRefresh, -140
@@ -431,7 +458,7 @@ class BinderView extends BinderFeatures {
             SetTimer this.searchRefresh, 0
             needle := this.search.Value
             category := this.category.Text
-            signature := this.configRevision '|' needle '|' category
+            signature := this.configRevision '|' needle '|' category '|' this.favoriteOnly
             if !this.HasOwnProp('listSignature') || this.listSignature != signature {
                 visible := DllCall('GetWindowLongPtr', 'ptr', this.list.Hwnd, 'int', -16, 'ptr') & 0x10000000
                 SendMessage 0xB, 0, 0, this.list
@@ -440,13 +467,15 @@ class BinderView extends BinderFeatures {
                     this.rows := []
                     drawRows := []
                     for item in this.config.entries {
+                        if this.favoriteOnly && !this.favorites.Has(item.key)
+                            continue
                         if category != 'Все категории' && category != item.category
                             continue
                         if needle != '' && !InStr(item.key ' ' item.text ' ' item.category, needle)
                             continue
                         this.rows.Push(item)
-                        drawRows.Push([item.key, item.text, item.category])
-                        this.list.Add(, item.key, item.text, item.category)
+                        drawRows.Push([(this.favorites.Has(item.key) ? '★ ' : '') item.key, item.text, item.category])
+                        this.list.Add(, (this.favorites.Has(item.key) ? '★ ' : '') item.key, item.text, item.category)
                     }
                     this.Columns(this.list, [140, 480, 192])
                     Theme.SetListData(this.list, drawRows)
@@ -521,7 +550,7 @@ class BinderView extends BinderFeatures {
             ['04 Нормы и репорты', ['В разделе «Репорты» отдельно укажи нормы для будней и выходных и нажми «Сохранить». Суббота и воскресенье считаются выходными.', 'Маркер {rep} отправляет готовое сообщение в активном чате. Счётчик автоматически увеличивается после подтверждённого закрытия обращения.']],
             ['05 Оверлеи', ['Включи счётчик или создай плашку с текстом и изображением. Поддерживаются {today}, {week}, {norm} и Discord-поля.', 'Нажми «Переместить», перетащи плашки и нажми «Готово». Оверлеи рассчитаны на оконный режим игры или режим без рамки.']],
             ['06 Настройки игры', ['Окно игры определяется автоматически. В настройках можно изменить клавишу открытия чата и задержку для биндов.', 'Фракция, тип /esp и Discord-поля сохраняются в профиле и восстанавливаются после перезапуска. ESP и фракция выбираются только в «Командах при входе».']],
-            ['07 Обновление', ['Кнопка «Обновления» открывает GitHub Releases. Скачай архив новой версии, закрой скрипт и распакуй исходники.', 'Сохрани папку data при обновлении: в ней находятся личные конфиги и статистика. Поддержка - по кнопке Discord на главной.']]]
+            ['07 Обновление', ['При запуске биндер автоматически проверяет обновления, устанавливает новую версию и перезапускается. На странице «Обновления» можно проверить версию вручную.', 'Сохрани папку data при обновлении: в ней находятся личные конфиги и статистика. Поддержка - по кнопке Discord на главной.']]]
         for step in steps
             this.guideScroll.AddCard(step[1], step[2])
         this.guideScroll.Finish()
