@@ -11,7 +11,6 @@ class Rules {
         DirCreate this.cache
         this.busy := false
         this.selected := 1
-        this.filter := 0
         this.pollCallback := this.Poll.Bind(this)
         this.queryCallback := this.Search.Bind(this)
         this.syncCallback := this.Sync.Bind(this)
@@ -22,10 +21,9 @@ class Rules {
         app := this.app, page := 'Правила'
         app.pages[page] := []
         app.Card(page, 272, 102, 884, 611)
-        this.query := app.RoundedInput(page, 298, 122, 480, 38, '')
+        this.query := app.RoundedInput(page, 298, 122, 824, 38, '')
         SendMessage 0x1501, 1, StrPtr('Поиск по всем правилам, номеру пункта или слову'), this.query
         this.query.OnEvent('Change', (*) => SetTimer(this.queryCallback, -180))
-        this.section := app.Button(page, 794, 122, 328, 'Все разделы ⌄', this.ChooseSection.Bind(this))
         this.results := app.Add(page, 'ListView', 'x298 y180 w824 h412 -Multi', ['Раздел правил'])
         app.Columns(this.results, [808])
         this.results.OnEvent('ItemSelect', this.Select.Bind(this))
@@ -84,8 +82,6 @@ class Rules {
         numbered := RegExMatch(query, '(?<![\d.])(\d+[.,]\d+(?:\.\d+)*)(?![\d.])', &numberMatch) ? StrReplace(numberMatch[1], ',', '.') : ''
         pending := []
         for index, topic in this.catalog {
-            if this.filter && index != this.filter
-                continue
             if query = '' {
                 this.rows.Push({index: index, position: 0})
                 this.results.Add('', topic.title)
@@ -129,7 +125,7 @@ class Rules {
     AddResult(entry) {
         this.rows.Push(entry)
         topic := this.catalog[entry.index]
-        this.results.Add('', entry.number ' ' topic.short ' - ' StrReplace(SubStr(Trim(entry.text), StrLen(entry.number) + 1, 130), '`n', ' '))
+        this.results.Add('', entry.number ' ' topic.title)
     }
     Key(key, hwnd) {
         if hwnd = this.results.Hwnd && key = 13 {
@@ -171,20 +167,6 @@ class Rules {
         if !this.HasOwnProp('reader')
             this.reader := RuleReader()
         this.reader.Open(topic, Trim(this.query.Value), entry.position, description)
-    }
-    ChooseSection(*) {
-        names := ['Все разделы']
-        for topic in this.catalog
-            names.Push(topic.short)
-        selected := DarkDialog.Choice('Раздел правил', names, this.filter ? this.catalog[this.filter].short : names[1])
-        if selected = ''
-            return
-        this.filter := 0
-        for index, topic in this.catalog
-            if topic.short = selected
-                this.filter := index
-        this.section.Text := selected ' ⌄'
-        this.Search()
     }
     OpenSource(*) {
         Run this.catalog[this.selected].url

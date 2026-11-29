@@ -1107,6 +1107,8 @@ RunChecks() {
     app.rules.Search()
     if app.rules.rows.Length != 1
         throw Error('Не работает поиск в формате номер и сокращение')
+    if !InStr(app.rules.results.GetText(1), 'Основные правила проекта')
+        throw Error('В результате поиска нет полного названия раздела')
     if Rules.Matches('5.100 ОПП', '5.10 ОПП')
         throw Error('Номер правила совпадает частично')
     app.rules.query.Value := 'нет_такого_слова'
