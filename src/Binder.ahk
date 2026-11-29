@@ -1070,6 +1070,11 @@ RunChecks() {
     headings := RuleReader.Format('1. Общее положение`n1.1 Текст пункта | WARN.`n2. Правила для государственных организаций')
     if !InStr(headings, '<h2 class="section-heading">1. Общее положение</h2>') || !InStr(headings, '<h2 class="section-heading">2. Правила для государственных организаций</h2>') || InStr(headings, '<h2 class="section-heading">1.1')
         throw Error('Заголовки разделов не выделены отдельно от пунктов')
+    for title in ['Захват офиса LS News', 'Захват грузового поезда', 'Захват городской газовой компании', 'Методы расправы', 'Судебная власть', 'Green zone']
+        if !RuleReader.IsHeading(title)
+            throw Error('Пропущен ненумерованный подзаголовок: ' title)
+    if RuleReader.IsHeading('Оружейные материалы - 3000')
+        throw Error('Количество материалов ошибочно стало заголовком')
     if RuleReader.IsHeading('1. Ваш никнейм:')
         throw Error('Поле формы ошибочно оформлено как заголовок')
     formatted := RuleReader.Format('Правило | WARN. Исключение: текст`nПримечание: ещё текст')

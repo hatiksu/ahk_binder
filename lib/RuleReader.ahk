@@ -31,7 +31,11 @@ class RuleReader {
             return false
         if RegExMatch(line, '^\d+\.[ \t]+\S')
             return true
-        return RegExMatch(line, 'i)^(?:Общее положение|Общие положения|Правила для |Положение об |Положение о |Территории$|Запрещено$|Разрешено$|Введение$)') != 0
+        if StrLen(line) > 130 || RegExMatch(line, '[|:;,.!?@=]') || !RegExMatch(line, '^[A-ZА-ЯЁ]')
+            return false
+        if StrSplit(RegExReplace(line, '\s+', ' '), ' ').Length > 14 || RegExMatch(line, '\s[-/]\s*\d')
+            return false
+        return true
     }
     static Format(text) {
         output := ''
