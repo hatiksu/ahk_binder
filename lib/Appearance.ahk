@@ -3,6 +3,8 @@ class Appearance {
         this.app := app
         this.theme := Theme.name
         this.font := Theme.family
+        this.opacitySave := this.SaveOpacity.Bind(this)
+        OnExit(this.SaveOpacity.Bind(this))
     }
     Build() {
         app := this.app, page := 'Оформление'
@@ -19,6 +21,8 @@ class Appearance {
         this.opacity := Theme.Add(app.window, 'Slider', 'x718 y323 w404 h40 Range35-100 ToolTip', this.ReadOpacity())
         Theme.Dark(this.opacity)
         app.pages[page].Push(this.opacity)
+        this.opacityValue := app.Label(page, 718, 365, 404, this.opacity.Value '%', 10, 'B8B8C0')
+        this.opacity.OnEvent('Change', this.UpdateOpacity.Bind(this))
         app.Card(page, 298, 398, 824, 118, '19191B')
         this.previewField := app.Label(page, 322, 424, 770, 'Binder by Hatiksu - пример текста', 12, , 600, 60)
         this.scaleField.OnEvent('Change', this.Preview.Bind(this))
@@ -26,7 +30,24 @@ class Appearance {
         app.Button(page, 566, 552, 250, 'Сбросить оформление', this.Reset.Bind(this))
         this.status := app.Label(page, 298, 620, 824, '', 10, 'B8B8C0', , 60)
     }
+    UpdateOpacity(*) {
+        value := this.opacity.Value
+        this.opacityValue.Text := value '%'
+        SetTimer this.opacitySave, -350
+        for item in this.app.overlayWindows {
+            if item.index = 0 && !this.app.overlayMoving
+                WinSetTransColor '010203 ' Round(255 * value / 100), item.gui
+        }
+    }
+    SaveOpacity(*) {
+        if this.HasOwnProp('opacity') {
+            SetTimer this.opacitySave, 0
+            IniWrite this.opacity.Value, this.app.ini, 'Overlay', 'Opacity'
+        }
+    }
     ReadOpacity() {
+        if this.HasOwnProp('opacity')
+            return this.opacity.Value
         try return Max(35, Min(100, Integer(IniRead(this.app.ini, 'Overlay', 'Opacity', '100'))))
         catch
             return 100
@@ -64,6 +85,7 @@ class Appearance {
         this.fontButton.Text := this.font ' ⌄'
         this.scaleField.Value := 100
         this.opacity.Value := 100
+        this.UpdateOpacity()
         this.Preview()
         this.status.Text := 'Нажми «Применить», чтобы сохранить стандартное оформление.'
     }

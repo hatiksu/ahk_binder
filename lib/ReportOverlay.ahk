@@ -21,7 +21,7 @@ class ReportOverlay {
             Theme.Opt(g, '+E0x20')
         if x < -3000 || x > A_ScreenWidth || y < -3000 || y > A_ScreenHeight
             x := 40, y := 60
-        try opacity := Max(35, Min(100, Integer(IniRead(app.ini, 'Overlay', 'Opacity', '100'))))
+        try opacity := app.appearance.ReadOpacity()
         catch
             opacity := 100
         if !app.overlayMoving

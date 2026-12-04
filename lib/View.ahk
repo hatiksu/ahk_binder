@@ -15,6 +15,7 @@ class BinderView extends BinderFeatures {
         this.tables := Map()
         this.switchingPage := false
         this.refreshing := false
+        this.searchPending := false
         this.queuedPage := ''
         this.pageDispatch := this.DispatchQueuedPage.Bind(this)
         names := ['Основное', 'Оверлеи', 'Бинды клавиш', 'Триггеры', 'Репорты', 'Массовые наказания', 'Кликер', 'Настройки']
@@ -57,6 +58,8 @@ class BinderView extends BinderFeatures {
         this.BuildGuide()
         Theme.Restack()
         DllCall('SetWindowPos', 'ptr', sidebar.Hwnd, 'ptr', 1, 'int', 0, 'int', 0, 'int', 0, 'int', 0, 'uint', 0x13)
+        this.activationCallback := this.WindowActivated.Bind(this)
+        OnMessage(0x6, this.activationCallback)
         g.OnEvent('Close', (*) => g.Hide())
         this.currentPage := 'Основное'
         this.Refresh()
@@ -222,10 +225,11 @@ class BinderView extends BinderFeatures {
     BuildTriggers() {
         page := 'Триггеры'
         this.Card(page, 272, 102, 884, 611)
-        this.search := this.Add(page, 'Edit', 'x298 y127 w244 h32', '')
+        this.search := this.RoundedInput(page, 298, 126, 202, 34, '')
+        this.clearSearchButton := this.Button(page, 508, 126, 34, '×', this.ClearSearch.Bind(this), false, 34)
         SendMessage 0x1501, 1, StrPtr('Поиск триггера, текста или категории…'), this.search
         this.favoriteFilter := this.Button(page, 554, 126, 108, 'Избранное', this.ToggleFavoriteFilter.Bind(this), false, 34)
-        this.searchRefresh := this.Refresh.Bind(this)
+        this.searchRefresh := this.RefreshSearch.Bind(this)
         this.search.OnEvent('Change', this.ScheduleSearch.Bind(this))
         categories := ['Все категории'], seen := Map()
         for item in this.config.entries {
@@ -344,6 +348,8 @@ class BinderView extends BinderFeatures {
         this.Label(page, 434, 346, 132, 'Норма в выходные', 9, 'B8B8C0')
         this.weekendNormField := this.RoundedInput(page, 434, 371, 112, 40, this.normWeekend, true)
         this.Button(page, 570, 373, 180, 'Сохранить', this.SaveNorm.Bind(this), false, 36)
+        this.reportPlus := this.Button(page, 778, 373, 168, '+1 репорт', this.AdjustReports.Bind(this, 1), false, 36)
+        this.reportMinus := this.Button(page, 962, 373, 168, '-1 репорт', this.AdjustReports.Bind(this, -1), false, 36)
         this.Label(page, 298, 438, 800, 'История за последние 14 дней', 11, , 600)
         this.historyTiles := []
         loop 14 {
@@ -444,11 +450,21 @@ class BinderView extends BinderFeatures {
             this.favorites.Delete(key)
         else
             this.favorites[key] := true
+        this.SaveFavorites()
+        this.listSignature := ''
+        this.Refresh()
+    }
+
+    SaveFavorites() {
         text := ''
         for key in this.favorites
             text .= key '`n'
         this.Write(this.dir '\favorites-' this.gender '.txt', text)
-        this.listSignature := ''
+    }
+
+    ClearSearch(*) {
+        this.search.Value := ''
+        this.search.Focus()
         this.Refresh()
     }
 
@@ -460,6 +476,7 @@ class BinderView extends BinderFeatures {
         this.refreshing := true
         try {
             SetTimer this.searchRefresh, 0
+            this.searchPending := false
             needle := this.search.Value
             category := this.category.Text
             signature := this.configRevision '|' needle '|' category '|' this.favoriteOnly
@@ -470,13 +487,7 @@ class BinderView extends BinderFeatures {
                     this.list.Delete()
                     this.rows := []
                     drawRows := []
-                    for item in this.config.entries {
-                        if this.favoriteOnly && !this.favorites.Has(item.key)
-                            continue
-                        if category != 'Все категории' && category != item.category
-                            continue
-                        if needle != '' && !InStr(item.key ' ' item.text ' ' item.category, needle)
-                            continue
+                    for item in TriggerIndex.Search(this.config.entries, needle, category, this.favorites, this.favoriteOnly) {
                         this.rows.Push(item)
                         drawRows.Push([(this.favorites.Has(item.key) ? '★ ' : '') item.key, item.text, item.category])
                         this.list.Add(, (this.favorites.Has(item.key) ? '★ ' : '') item.key, item.text, item.category)
@@ -511,8 +522,26 @@ class BinderView extends BinderFeatures {
     }
 
     ScheduleSearch(*) {
+        this.searchPending := true
         SetTimer this.searchRefresh, -140
     }
+    RefreshSearch(*) {
+        if DllCall('GetForegroundWindow', 'ptr') != this.window.Hwnd {
+            this.searchPending := true
+            return
+        }
+        this.Refresh()
+    }
+    WindowActivated(wp, lp, msg, hwnd) {
+        if hwnd != this.window.Hwnd
+            return
+        if (wp & 0xFFFF) = 0 {
+            SetTimer this.searchRefresh, 0
+            Hotstring 'Reset'
+        } else if this.searchPending
+            SetTimer this.searchRefresh, -1
+    }
+
 
     EmptyStates() {
         name := this.currentPage

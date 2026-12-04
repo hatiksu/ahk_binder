@@ -207,6 +207,16 @@ class BinderFeatures {
         return {day: day, week: week}
     }
 
+    AdjustReports(delta, *) {
+        today := FormatTime(, 'yyyyMMdd')
+        count := Max(0, this.reportDays.Get(today, 0) + delta)
+        offset := count - this.autoDays.Get(today, 0)
+        IniWrite offset, this.reportIni, 'Daily', today
+        this.reportDays[today] := count
+        this.UpdateStats()
+        this.UpdateOverlayText()
+    }
+
     SaveNorm(*) {
         for field in [this.weekdayNormField, this.weekendNormField] {
             if !RegExMatch(field.Value, '^\d{1,5}$') || Integer(field.Value) < 1 {

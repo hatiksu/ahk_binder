@@ -36,6 +36,7 @@ SetKeyDelay 25, 25
 #Include ..\lib\MassPunishments.ahk
 #Include ..\lib\Clicker.ahk
 #Include ..\lib\TextInput.ahk
+#Include ..\lib\TriggerIndex.ahk
 #Include ..\lib\Updater.ahk
 #Include ..\lib\ReleaseNotes.ahk
 #Include ..\lib\Appearance.ahk
@@ -49,7 +50,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.13.4'
+        this.version := '0.13.5'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -227,6 +228,11 @@ class Binder extends BinderView {
             }
         }
         line := ':' item.options ':' key '::' text
+        if item.key !== key && this.favorites.Has(item.key) {
+            this.favorites.Delete(item.key)
+            this.favorites[key] := true
+            this.SaveFavorites()
+        }
         if item.line
             this.config.lines[item.line] := line
         else
@@ -381,11 +387,12 @@ class Binder extends BinderView {
         for name in this.registered
             Hotstring name, , 'Off'
         this.registered := [], failures := []
-        for item in this.config.entries {
+        for registration in TriggerIndex.Registrations(this.config.entries, this.entry.trigger) {
+            item := registration.item
             options := '?XOZK-1'
             if InStr(item.options, '*')
                 options .= '*'
-            name := ':' options ':' item.key
+            name := ':' options ':' registration.key
             try {
                 Hotstring name, this.Emit.Bind(this, item.text, false), 'On'
                 this.registered.Push(name)
@@ -483,10 +490,6 @@ class Binder extends BinderView {
         for index, action in actions {
             if WinExist('A') != target
                 return
-            if target = this.testChatHwnd {
-                this.ApplyTestAction(action)
-                continue
-            }
             if action.type = 'text' {
                 if !TextInput.Put(action.value, target)
                     return
@@ -564,6 +567,17 @@ class Binder extends BinderView {
     }
 
     TestKeyDown(key, lp, msg, hwnd) {
+        if this.currentPage = 'Триггеры' && DllCall('GetForegroundWindow', 'ptr') = this.window.Hwnd {
+            if key = 70 && GetKeyState('Ctrl') {
+                this.search.Focus()
+                SendMessage 0xB1, 0, -1, this.search
+                return 0
+            }
+            if key = 27 && hwnd = this.search.Hwnd {
+                this.ClearSearch()
+                return 0
+            }
+        }
         if this.HasOwnProp('rules') && this.currentPage = 'Правила' && this.rules.Key(key, hwnd)
             return 0
         if key = 13 && hwnd = this.testInputHwnd {
@@ -599,7 +613,7 @@ RunChecks() {
     if app.historyScroll.cards.Length != app.history.Length
         throw Error('Не все версии отображаются в истории')
     FileAppend 'OK: ' app.config.entries.Length ' triggers; ' app.registered.Length ' registered; ' app.config.problems.Length ' diagnostics`n', '*'
-    if app.registered.Length != app.config.entries.Length
+    if app.registered.Length < app.config.entries.Length
         throw Error('Not all triggers registered')
     for gender in ['male', 'female'] {
         original := FileRead(Resources.Get('configs\' gender '.txt'), 'UTF-8')
@@ -611,7 +625,7 @@ RunChecks() {
         app.gender := gender
         app.Load()
         app.Activate()
-        if app.registered.Length != 1545
+        if app.registered.Length < 1545
             throw Error('Registration failed: ' gender)
         FileAppend 'OK: ' gender ' parse, lossless export, registration`n', '*'
     }
@@ -625,13 +639,48 @@ RunChecks() {
     app.search.Value := '/ltk'
     app.Refresh()
     for row in app.rows {
-        if !InStr(row.key ' ' row.text ' ' row.category, '/ltk')
+        if !InStr(row.key ' ' row.text ' ' row.category, '/ltk') && !InStr(row.key ' ' row.text ' ' row.category, TriggerIndex.Layout('/ltk'))
             throw Error('Search filtering failed')
     }
     for column in [1, 2, 3] {
         if Theme.ListText(app.list, 0, column - 1) != app.list.GetText(1, column)
             throw Error('Прямое чтение ячейки отличается от текста ListView')
     }
+    registeredBefore := app.registered.Length
+    signatureBefore := app.listSignature
+    app.search.Value := 'поиск_без_результатов'
+    app.ScheduleSearch()
+    app.RefreshSearch()
+    if app.listSignature != signatureBefore || !app.searchPending || app.registered.Length != registeredBefore
+        throw Error('Поиск обработан в фоне или изменил регистрацию триггеров')
+    app.Refresh()
+    if app.rows.Length || app.registered.Length != registeredBefore
+        throw Error('Фильтр отключил скрытые триггеры')
+    app.search.Value := '/ltk'
+    app.Refresh()
+    if TriggerIndex.Layout('.ку') != '/re' || TriggerIndex.Layout('/re') != '.ку'
+        throw Error('Неверное преобразование раскладки')
+    sampleEntries := [{key: '.ку', text: 'Приветствие', category: 'Ответы'}, {key: '/re', text: 'Другой ответ', category: 'Ответы'}, {key: '.свой', text: 'Приветствие .ку', category: 'Свои'}]
+    registrations := TriggerIndex.Registrations(sampleEntries)
+    used := Map()
+    used.CaseSense := false
+    for registration in registrations {
+        if used.Has(registration.key)
+            throw Error('Повторная регистрация сокращения в другой раскладке')
+        used[registration.key] := registration.item.text
+    }
+    if used['/re'] != 'Другой ответ' || used['.ку'] != 'Приветствие' || !used.Has(TriggerIndex.Layout('.свой'))
+        throw Error('Раскладка заменила явно заданный триггер')
+    found := TriggerIndex.Search(sampleEntries, '.ку', 'Все категории', Map(), false)
+    if found.Length != 3 || found[1].key != '.ку' || found[2].key != '/re'
+        throw Error('Точные совпадения не стоят первыми')
+    found := TriggerIndex.Search(sampleEntries, TriggerIndex.Layout('.свой'), 'Свои', Map('.свой', true), true)
+    if found.Length != 1 || found[1].key != '.свой'
+        throw Error('Поиск в другой раскладке нарушил категорию или избранное')
+    app.search.Value := 'ничего'
+    CheckClick(app.clearSearchButton)
+    if app.search.Value != ''
+        throw Error('Не работает очистка поиска')
     FileAppend 'OK: duplicate detection, malformed lines, action preservation, pages, search`n', '*'
     for name in ['Оверлеи', 'Репорты', 'Бинды клавиш', 'Триггеры', 'Настройки', 'Основное'] {
         CheckClick(app.nav[name])
@@ -784,10 +833,42 @@ RunChecks() {
     CheckClick(app.editorFields.save)
     if app.config.entries.Length != 1546
         throw Error('Не работает сохранение триггера через кнопку')
+    app.favorites['/hatiksu_test'] := true
+    app.SaveFavorites()
+    for item in app.config.entries {
+        if item.key = '/hatiksu_test' {
+            app.StoreTrigger(item, '/renamed_test', item.text)
+            break
+        }
+    }
+    if !app.favorites.Has('/renamed_test') || app.favorites.Has('/hatiksu_test')
+        throw Error('При переименовании пропало избранное')
+    for item in app.config.entries {
+        if item.key = '/renamed_test' {
+            app.StoreTrigger(item, '/hatiksu_test', item.text)
+            break
+        }
+    }
+    app.favorites.Delete('/hatiksu_test')
+    app.SaveFavorites()
     app.ShowPage('Репорты')
     ReportCounter.Accept(app, '10000001', FormatTime(, 'yyyyMMddHHmmss'))
     if app.ReportCounts().day != 1
         throw Error('Не работает счётчик репортов')
+    CheckClick(app.reportMinus)
+    CheckClick(app.reportMinus)
+    if app.ReportCounts().day != 0
+        throw Error('Счётчик стал отрицательным')
+    CheckClick(app.reportPlus)
+    CheckClick(app.reportPlus)
+    restoredReports := {}
+    ObjSetBase(restoredReports, Binder.Prototype)
+    restoredReports.InitProfile()
+    if restoredReports.ReportCounts().day != 2 || restoredReports.ReportCounts().week != app.ReportCounts().week
+        throw Error('Ручная поправка не сохранилась после перезапуска')
+    if ReportCounter.Accept(app, '10000001', FormatTime(, 'yyyyMMddHHmmss'))
+        throw Error('Ручная поправка нарушила защиту от повторного подсчёта')
+    CheckClick(app.reportMinus)
     if app.historyTiles.Length != 14 || app.historyTiles[1].count.Text != '1'
         throw Error('Не обновляется история репортов')
     app.ShowPage('Оверлеи')
@@ -894,6 +975,9 @@ RunChecks() {
     app.search.Value := '/hatiksu_test'
     app.ScheduleSearch()
     Sleep 220
+    if !app.searchPending
+        throw Error('Поиск не отложен в неактивном окне')
+    app.Refresh()
     if app.rows.Length != 1 || app.rows[1].key != '/hatiksu_test'
         throw Error('Не работает отложенный поиск')
     if Theme.listData[app.list.Hwnd].Length != app.list.GetCount() || Theme.listData[app.list.Hwnd][1][2] != app.list.GetText(1, 2)
@@ -935,8 +1019,34 @@ RunChecks() {
         app.ApplyTestAction(action)
     if app.testMessages.Length != 1 || app.testMessages[1] != 'Приветствую.' || app.ReportCounts().day != countBefore
         throw Error('Проверка триггера отправляет текст неверно или меняет счётчик')
+    if A_Args.Length > 1 && A_Args[2] = '--input' {
+        app.search.Value := 'поиск_без_результатов'
+        app.Refresh()
+        app.ClearTriggerTest()
+        app.testChat.Show()
+        WinActivate app.testChat
+        if !WinWaitActive(app.testChat, , 2)
+            throw Error('Не удалось активировать тестовый чат')
+        app.testInput.Focus()
+        Sleep 100
+        if !app.TriggerAllowed()
+            throw Error('Тестовый чат не получил фокус: ' app.testChatHwnd ' / ' DllCall('GetForegroundWindow', 'ptr'))
+        SendLevel 1
+        try SendEvent '/hatiksu_test '
+        finally SendLevel 0
+        Sleep 100
+        if app.testMessages.Length != 1 || app.testMessages[1] != 'Проверка.'
+            throw Error('Скрытый поиском триггер не сработал по пробелу')
+        SendLevel 1
+        try SendEvent '/hatiksu_test{Enter}'
+        finally SendLevel 0
+        Sleep 100
+        if app.testMessages.Length != 2 || app.testMessages[2] != 'Проверка.'
+            throw Error('Скрытый поиском триггер не сработал по Enter')
+    }
     app.testChat.Destroy()
     app.CloseTriggerTest()
+    app.context := (*) => false
     FileAppend 'OK: saved faction, ESP and Discord fields; rep sends once; local trigger test does not change report counts`n', '*'
     FileAppend 'OK: complete version history, guide layout, wheel and scrollbar, cached stats, stable overlays, debounced search`n', '*'
     FileAppend 'OK: legacy norm migration, weekday/weekend boundaries, single-line inputs, dark dialogs, confirmations, file picker`n', '*'
@@ -1124,12 +1234,17 @@ RunChecks() {
     app.appearance.Reset()
     if app.appearance.scaleField.Value != 100 || app.appearance.opacity.Value != 100
         throw Error('Не сбрасывается оформление')
-    IniWrite 35, app.ini, 'Overlay', 'Opacity'
+    app.appearance.opacity.Value := 35
+    app.appearance.UpdateOpacity()
+    Sleep 400
+    if IniRead(app.ini, 'Overlay', 'Opacity') != '35' || app.appearance.opacityValue.Text != '35%'
+        throw Error('Прозрачность не сохранилась после движения ползунка')
     opacityHUD := ReportOverlay(app, 40, 60)
     if !DllCall('GetLayeredWindowAttributes', 'ptr', opacityHUD.gui.Hwnd, 'uint*', &colorKey := 0, 'uchar*', &alpha := 0, 'uint*', &layerFlags := 0) || alpha != 89 || layerFlags != 3
         throw Error('Не применяется прозрачность счётчика')
     opacityHUD.gui.Destroy()
-    IniWrite 100, app.ini, 'Overlay', 'Opacity'
+    app.appearance.opacity.Value := 100
+    app.appearance.UpdateOpacity()
     if app.rules.catalog.Length != 18
         throw Error('Не все разделы правил добавлены')
     app.rules.catalog[1].text := '1.1 Проверочный текст`n`n2.2 Другой пункт'
@@ -1181,7 +1296,7 @@ RunChecks() {
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v0.13.4', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.13.5', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')
