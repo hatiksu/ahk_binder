@@ -65,7 +65,7 @@ class EntryCommands {
             Theme.Button(g, 'x' (24 + (index - 1) * 240) ' y124 w232 h38', item[1]).OnEvent('Click', Append.Bind(item[2]))
         field := Theme.Add(g, 'Edit', 'x24 y182 w712 h260 Multi WantReturn VScroll Background252527 cEEEEF2', this.extra)
         Theme.Dark(field)
-        error := Theme.Add(g, 'Text', 'x24 y458 w712 h42 cB8B8C0', '')
+        validationStatus := Theme.Add(g, 'Text', 'x24 y458 w712 h42 cB8B8C0', '')
         Theme.Button(g, 'x24 y518 w220 h38', 'Сохранить', '765DFF').OnEvent('Click', Commit)
         this.extraEditor := {gui: g, field: field, save: Commit}
         g.Show(A_Args.Length && A_Args[1] = '--check' ? 'Hide' : 'w760 h580')
@@ -80,7 +80,7 @@ class EntryCommands {
                 g.Destroy()
                 this.status.Text := 'Свои команды сохранены: ' commands.Length '.'
             } catch as err
-                error.Text := err.Message
+                validationStatus.Text := err.Message
         }
     }
     Refresh() {
