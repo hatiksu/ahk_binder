@@ -208,11 +208,16 @@ class BinderFeatures {
     }
 
     AdjustReports(delta, *) {
-        today := FormatTime(, 'yyyyMMdd')
-        count := Max(0, this.reportDays.Get(today, 0) + delta)
-        offset := count - this.autoDays.Get(today, 0)
-        IniWrite offset, this.reportIni, 'Daily', today
-        this.reportDays[today] := count
+        previousCritical := A_IsCritical
+        Critical 'On'
+        try {
+            today := FormatTime(, 'yyyyMMdd')
+            count := Max(0, this.reportDays.Get(today, 0) + delta)
+            offset := count - this.autoDays.Get(today, 0)
+            IniWrite offset, this.reportIni, 'Daily', today
+            this.reportDays[today] := count
+        } finally
+            Critical previousCritical
         this.UpdateStats()
         this.UpdateOverlayText()
     }

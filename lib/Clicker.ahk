@@ -15,6 +15,7 @@ class Clicker {
         this.right := app.Button(page, 514, 178, 200, 'Правая', this.Choose.Bind(this, 'Right'))
         app.Label(page, 298, 246, 600, 'Интервал между нажатиями, мс', 11)
         this.intervalField := app.RoundedInput(page, 298, 283, 240, 40, IniRead(app.ini, 'Clicker', 'Interval', '1000'))
+        this.intervalField.OnEvent('LoseFocus', this.SaveInterval.Bind(this))
         app.Label(page, 298, 350, 810, 'Режим работы', 11)
         this.toggleMode := app.Button(page, 298, 386, 264, 'По нажатию', this.ChooseMode.Bind(this, 'toggle'))
         this.holdMode := app.Button(page, 578, 386, 264, 'Пока держу клавишу', this.ChooseMode.Bind(this, 'hold'))
@@ -45,8 +46,19 @@ class Clicker {
             throw ValueError('Укажи интервал от 50 до 60000 мс.')
         return Integer(value)
     }
+    SaveInterval(*) {
+        try {
+            interval := Clicker.Interval(Trim(this.intervalField.Value))
+            IniWrite interval, this.app.ini, 'Clicker', 'Interval'
+            return interval
+        } catch as err {
+            this.status.Text := err.Message
+            return 0
+        }
+    }
     SaveKey(*) {
-        UtilityHotkey.Save(this)
+        if this.SaveInterval()
+            UtilityHotkey.Save(this)
     }
     Register() {
         UtilityHotkey.Register(this)

@@ -52,7 +52,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.14.1'
+        this.version := '0.14.2'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -247,6 +247,11 @@ class Binder extends BinderView {
     DeleteTrigger() {
         index := this.list.GetNext()
         if index && DarkDialog.Message('Удалить ' this.rows[index].key '?', 'Триггер', 'YesNo') = 'Yes' {
+            key := this.rows[index].key
+            if this.favorites.Has(key) {
+                this.favorites.Delete(key)
+                this.SaveFavorites()
+            }
             this.config.lines.RemoveAt(this.rows[index].line)
             this.SaveConfig()
         }
@@ -1049,6 +1054,7 @@ RunChecks() {
     }
     app.testChat.Destroy()
     app.CloseTriggerTest()
+    originalGameContext := app.context
     app.context := (*) => false
     FileAppend 'OK: saved faction, ESP and Discord fields; rep sends once; local trigger test does not change report counts`n', '*'
     FileAppend 'OK: complete version history, guide layout, wheel and scrollbar, cached stats, stable overlays, debounced search`n', '*'
@@ -1299,7 +1305,7 @@ RunChecks() {
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v0.14.1', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.14.2', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')
@@ -1452,6 +1458,44 @@ RunChecks() {
         }
     }
     Theme.family := oldFamily, Theme.scale := oldScale
+    app.clicker.intervalField.Value := '750'
+    app.clicker.SaveKey()
+    if IniRead(app.ini, 'Clicker', 'Interval') != '750' || app.clicker.running
+        throw Error('Интервал кликера не сохранён без запуска')
+    supervisor := {}
+    ObjSetBase(supervisor, ReportCounter.Prototype)
+    supervisor.app := app
+    supervisor.pid := 123
+    supervisor.lastStamp := 123
+    supervisor.workerHandle := DllCall('CreateEventW', 'ptr', 0, 'int', true, 'int', true, 'ptr', 0, 'ptr')
+    if supervisor.WorkerReady() || supervisor.HasOwnProp('pid') || supervisor.workerHandle || supervisor.lastStamp
+        throw Error('Не обработано завершение процесса распознавания')
+    supervisor.nextStart := A_TickCount - 1
+    if !supervisor.WorkerReady()
+        throw Error('Перезапуск распознавания заблокирован навсегда')
+    reportPath := app.reportIni
+    beforeCritical := A_IsCritical
+    app.reportIni := app.dir '\missing-directory\reports.ini'
+    try app.AdjustReports(1)
+    catch OSError {
+    }
+    finally app.reportIni := reportPath
+    if A_IsCritical != beforeCritical
+        throw Error('После ошибки сохранения заблокирована обработка событий')
+    app.ShowPage('Триггеры')
+    app.context := originalGameContext
+    app.search.Value := '/hatiksu_test'
+    app.category.Choose(1)
+    app.favoriteOnly := false
+    app.Refresh()
+    app.favorites['/hatiksu_test'] := true
+    app.SaveFavorites()
+    app.list.Modify(1, 'Select Focus')
+    SetTimer ConfirmRemoval, -80
+    app.DeleteTrigger()
+    app.Load()
+    if app.favorites.Has('/hatiksu_test')
+        throw Error('Удалённый триггер остался в избранном после загрузки')
     FileAppend 'OK: window bounds and accessible controls at 100%, 125%, 150%, 200%; horizontal and vertical scrolling`n', '*'
     FileAppend 'OK: native button events, pages, Change Log, dark lists, categories, key capture, reports, overlays, settings`n', '*'
     ExitApp
@@ -1460,6 +1504,9 @@ RunChecks() {
         if captured.Length = 1
             owner.Stop()
         return true
+    }
+    ConfirmRemoval() {
+        CheckClick(DarkDialog.last.buttons[1])
     }
     FillPrompt() {
         DarkDialog.last.input.Value := 'Проверка'

@@ -13,13 +13,18 @@ class ReportCounter {
         }
     }
     static Accept(app, id, date) {
-        if !RegExMatch(id, '^\d{6,12}$') || !RegExMatch(date, '^\d{14}$') || app.autoClosed.Has(id)
-            return false
-        IniWrite date, app.reportIni, 'AutoClosed', id
-        app.autoClosed[id] := date
-        day := SubStr(date, 1, 8)
-        app.autoDays[day] := app.autoDays.Get(day, 0) + 1
-        app.reportDays[day] := app.reportDays.Get(day, 0) + 1
+        previousCritical := A_IsCritical
+        Critical 'On'
+        try {
+            if !RegExMatch(id, '^\d{6,12}$') || !RegExMatch(date, '^\d{14}$') || app.autoClosed.Has(id)
+                return false
+            IniWrite date, app.reportIni, 'AutoClosed', id
+            app.autoClosed[id] := date
+            day := SubStr(date, 1, 8)
+            app.autoDays[day] := app.autoDays.Get(day, 0) + 1
+            app.reportDays[day] := app.reportDays.Get(day, 0) + 1
+        } finally
+            Critical previousCritical
         app.UpdateStats()
         app.UpdateOverlayText()
         return true
@@ -42,9 +47,23 @@ class ReportCounter {
             this.workerHandle := 0
         }
     }
+    WorkerReady() {
+        if this.HasOwnProp('workerHandle') && this.workerHandle && DllCall('WaitForSingleObject', 'ptr', this.workerHandle, 'uint', 0, 'uint') != 0x102 {
+            DllCall('CloseHandle', 'ptr', this.workerHandle)
+            this.workerHandle := 0
+            if this.HasOwnProp('pid')
+                this.DeleteProp('pid')
+            this.nextStart := A_TickCount + 5000
+            this.lastStamp := 0
+            this.app.autoReportStatus.Text := 'Автоподсчёт: перезапуск распознавания'
+        }
+        return !this.HasOwnProp('nextStart') || A_TickCount >= this.nextStart
+    }
     Poll() {
         app := this.app
         app.UpdateGameStatus()
+        if !this.WorkerReady()
+            return
         hwnd := app.gameWindow.hwnd
         if this.game != hwnd {
             IniWrite hwnd, this.path, 'Target', 'Hwnd'
@@ -52,7 +71,12 @@ class ReportCounter {
             this.game := hwnd
         }
         if !this.HasOwnProp('pid') {
-            Run '"' A_AhkPath '" /ErrorStdOut "' Resources.Get('lib\ReportWorker.ahk') '" ' DllCall('GetCurrentProcessId', 'uint') ' 0 "' this.path '"', , 'Hide', &pid
+            try Run '"' A_AhkPath '" /ErrorStdOut "' Resources.Get('lib\ReportWorker.ahk') '" ' DllCall('GetCurrentProcessId', 'uint') ' 0 "' this.path '"', , 'Hide', &pid
+            catch {
+                this.nextStart := A_TickCount + 5000
+                app.autoReportStatus.Text := 'Автоподсчёт: не удалось запустить распознавание, повторю попытку'
+                return
+            }
             this.pid := pid
             this.workerHandle := DllCall('OpenProcess', 'uint', 0x100001, 'int', false, 'uint', pid, 'ptr')
         }
