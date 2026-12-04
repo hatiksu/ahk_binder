@@ -27,6 +27,7 @@ SetKeyDelay 25, 25
 #Include ..\lib\Controls.ahk
 #Include ..\lib\Dialogs.ahk
 #Include ..\lib\ScrollPage.ahk
+#Include ..\lib\AppViewport.ahk
 #Include ..\lib\ReportCounter.ahk
 #Include ..\lib\ReportDetector.ahk
 #Include ..\lib\ReportOverlay.ahk
@@ -40,6 +41,7 @@ SetKeyDelay 25, 25
 #Include ..\lib\Updater.ahk
 #Include ..\lib\ReleaseNotes.ahk
 #Include ..\lib\Appearance.ahk
+#Include ..\lib\AdminTools.ahk
 #Include ..\lib\Rules.ahk
 #Include ..\lib\RuleReader.ahk
 #Include ..\lib\Features.ahk
@@ -50,7 +52,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.13.5'
+        this.version := '0.14.0'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -80,6 +82,7 @@ class Binder extends BinderView {
         this.clicker := Clicker(this)
         this.updater := Updater(this)
         this.appearance := Appearance(this)
+        this.adminTools := AdminTools(this)
         this.rules := Rules(this)
         this.Build()
         this.Activate()
@@ -87,7 +90,7 @@ class Binder extends BinderView {
             TraySetIcon Resources.Get('assets\Binder.ico')
         A_IconTip := 'Binder by Hatiksu'
         A_TrayMenu.Delete()
-        A_TrayMenu.Add 'Открыть Binder by Hatiksu', (*) => this.window.Show()
+        A_TrayMenu.Add 'Открыть Binder by Hatiksu', (*) => this.viewport.Show()
         A_TrayMenu.Add 'Завершить работу', (*) => ExitApp()
         A_TrayMenu.Default := 'Открыть Binder by Hatiksu'
         this.RenderOverlays()
@@ -682,7 +685,7 @@ RunChecks() {
     if app.search.Value != ''
         throw Error('Не работает очистка поиска')
     FileAppend 'OK: duplicate detection, malformed lines, action preservation, pages, search`n', '*'
-    for name in ['Оверлеи', 'Репорты', 'Бинды клавиш', 'Триггеры', 'Настройки', 'Основное'] {
+    for name in ['Оверлеи', 'Репорты', 'Бинды клавиш', 'Триггеры', 'Мероприятия', 'Фам-таймеры', 'Памятка', 'Настройки', 'Основное'] {
         CheckClick(app.nav[name])
         if app.currentPage != name
             throw Error('Не работает кнопка раздела: ' name)
@@ -692,7 +695,7 @@ RunChecks() {
         throw Error('Не работает страница Change Log')
     CheckClickText(app, 'Change Log', '← На главную')
     app.Guide()
-    if app.currentPage != 'Гайд' || app.guideScroll.cards.Length != 7
+    if app.currentPage != 'Гайд' || app.guideScroll.cards.Length != 9
         throw Error('Не работает страница гайда')
     CheckClickText(app, 'Гайд', '← На главную')
     app.ShowPage('Change Log')
@@ -1096,7 +1099,7 @@ RunChecks() {
     batch := MassPunishments.Queue('/mute 12 30 Причина`n/kick 34 Причина`n/mute 12 30 Причина')
     if batch.Length != 3 || batch[2] != '/kick 34 Причина' || batch[1] != batch[3]
         throw Error('Потерян порядок готовых наказаний')
-    for invalid in ['', '12, 34', '/mute {id} 30 Причина', '/kick'] {
+    for invalid in ['', '12, 34', '/mute {id} 30 Причина', '/kick;bad'] {
         rejected := false
         try MassPunishments.Queue(invalid)
         catch ValueError
@@ -1284,9 +1287,9 @@ RunChecks() {
     DirCreate app.updater.folder
     FileAppend 'Описание обновления', app.updater.folder '\notes.txt', 'UTF-8'
     IniWrite 'ready', app.updater.folder '\state.ini', 'State', 'Result'
-    IniWrite 'v0.14.0', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.15.0', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
-    if app.updater.tag != 'v0.14.0' || !app.updater.downloadButton.Enabled || app.updater.notes.Value != 'Описание обновления'
+    if app.updater.tag != 'v0.15.0' || !app.updater.downloadButton.Enabled || app.updater.notes.Value != 'Описание обновления'
         throw Error('Не показана доступная новая версия')
     if !app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Не показано уведомление об обновлении')
@@ -1296,7 +1299,7 @@ RunChecks() {
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v0.13.5', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.14.0', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')
@@ -1305,9 +1308,137 @@ RunChecks() {
     app.updater.Poll()
     if !InStr(app.updater.status.Text, 'Нет сети') || app.updater.busy
         throw Error('Не обработана ошибка обновления')
+    for invalid in ['0', '0.49', '61', '-1', 'abc', '1e2'] {
+        rejected := false
+        try MassPunishments.Interval(invalid)
+        catch ValueError
+            rejected := true
+        if !rejected
+            throw Error('Принята неверная пауза массовой выдачи')
+    }
+    if MassPunishments.Interval('0,5') != 500 || MassPunishments.Interval('2.25') != 2250
+        throw Error('Неверная пауза между командами')
+    app.mass.input.Value := '/mute 12 30 Причина`n/kick 34 Причина`n/eventoff'
+    app.mass.Add()
+    app.mass.intervalField.Value := '2,5'
+    oldContext := app.context
+    captured := []
+    app.mass.DefineProp('SendCommand', {Call: CaptureMassCommand})
+    app.context := (*) => true
+    Critical
+    try {
+        app.mass.Start()
+        SetTimer app.mass.tickCallback, 0
+        if !app.mass.running || app.mass.interval != 2500 || app.mass.input.Enabled
+            throw Error('Очередь не запущена с выбранной паузой')
+        app.mass.Tick()
+        SetTimer app.mass.tickCallback, 0
+        if app.mass.running || app.mass.completed != 1 || captured.Length != 1
+            throw Error('Остановка потеряла текущую команду')
+        savedMass := MassPunishments(app)
+        if savedMass.completed != 1 || savedMass.draft.Length != 3 || savedMass.draft[2] != '/kick 34 Причина'
+            throw Error('Список или позиция выдачи не сохранились')
+        app.mass.Start()
+        SetTimer app.mass.tickCallback, 0
+        app.mass.Tick()
+        SetTimer app.mass.tickCallback, 0
+        if captured.Length != 2 || captured[2] != '/kick 34 Причина'
+            throw Error('При продолжении повторно отправлена первая команда')
+        app.mass.Tick()
+        if app.mass.running || app.mass.completed != 3 || captured[3] != '/eventoff' || !app.mass.input.Enabled
+            throw Error('Не завершена очередь готовых команд')
+        app.mass.Start()
+        if app.mass.running
+            throw Error('Завершённая очередь запущена повторно')
+    } finally {
+        app.mass.FinishStop()
+        app.mass.DeleteProp('SendCommand')
+        app.context := oldContext
+        Critical 'Off'
+    }
+    app.mass.Clear()
+    app.entry.extra := '/gm`n/setweatherlocal extrasunny`n/togglesnow 0'
+    app.entry.EditExtra()
+    app.entry.extraEditor.save.Call()
+    reloadedExtra := EntryCommands(app)
+    if reloadedExtra.extra != app.entry.extra || EntryCommands.ExtraQueue(reloadedExtra.extra).Length != 3
+        throw Error('Свои команды при входе не сохранились')
+    combined := app.entry.Queue(), gmCount := 0
+    for command in combined
+        if command = '/gm'
+            gmCount += 1
+    if gmCount != 1
+        throw Error('Дублируется команда из своего списка и основных настроек')
+    app.adminTools.familyFields['Family'].Value := '42'
+    app.adminTools.familyFields['Radius'].Value := '150'
+    app.adminTools.familyFields['Minutes'].Value := '120'
+    app.adminTools.familyFields['Timer'].Value := '123'
+    if app.adminTools.FamilyCommand('start') != '/startfamtimer 42 150 120' || app.adminTools.FamilyCommand('continue') != '/continuefamtimer 123'
+        throw Error('Неверные команды семейных таймеров')
+    if app.adminTools.FamilyCommand('on') != '/feventon 42' || app.adminTools.FamilyCommand('off') != '/feventoff 42'
+        throw Error('Неверные команды семейных мероприятий')
+    for name, commands in app.adminTools.vehicles {
+        if commands.Length < 6 || MassPunishments.Queue(app.Join(commands)).Length != commands.Length
+            throw Error('Неверный транспортный шаблон ' name)
+    }
+    app.adminTools.PrepareVehicles()
+    if app.currentPage != 'Массовые наказания' || app.mass.running || !InStr(app.mass.input.Value, '/ctp ')
+        throw Error('Шаблон запущен без игрового бинда или не подготовлен')
+    app.adminTools.query.Value := 'снег'
+    app.adminTools.Search()
+    if app.adminTools.referenceRows.Length != 1 || app.adminTools.referenceRows[1][1] != '/togglesnow'
+        throw Error('Не работает поиск в памятке')
+    app.clicker.ChooseMode('hold')
+    if Clicker(app).mode != 'hold'
+        throw Error('Не сохранился режим удержания кликера')
+    app.clicker.ChooseMode('toggle')
+    FileAppend 'OK: saved mass queue, stop after current command, resume without duplicates, custom entry commands, event templates and family timers`n', '*'
     FileAppend 'OK: mass commands, duplicates, invalid input, frozen queue and cancellation`n', '*'
+    for factor in [1, 1.25, 1.5, 2] {
+        fixture := Gui('-Caption +Border')
+        Theme.Window(fixture)
+        dpi := A_ScreenDPI / 96
+        edge := fixture.AddButton('x' Round(1140 * factor / dpi) ' y' Round(710 * factor / dpi) ' w' Round(30 * factor / dpi) ' h' Round(25 * factor / dpi) ' Hidden', 'OK')
+        viewport := AppViewport(fixture, 1180 * factor / dpi, 746 * factor / dpi)
+        try {
+            viewport.Show({left: -800, top: 0, right: 0, bottom: 600}, true)
+            outer := Buffer(16)
+            DllCall('GetWindowRect', 'ptr', fixture.Hwnd, 'ptr', outer)
+            if NumGet(outer, 0, 'int') < -800 || NumGet(outer, 8, 'int') > 0 || NumGet(outer, 4, 'int') < 0 || NumGet(outer, 12, 'int') > 600
+                throw Error('Окно не помещается в рабочую область при масштабе ' factor)
+            if viewport.maxX <= 0 || viewport.maxY <= 0
+                throw Error('Нет прокрутки на небольшом экране')
+            SendMessage 0x20A, (65536 - 120) << 16, 0, fixture
+            if viewport.y <= 0
+                throw Error('Не работает колесо главного окна')
+            SendMessage 0x115, 7, 0, fixture
+            SendMessage 0x114, 7, 0, fixture
+            edge.Visible := true
+            rect := Buffer(16)
+            DllCall('GetWindowRect', 'ptr', edge.Hwnd, 'ptr', rect)
+            DllCall('MapWindowPoints', 'ptr', 0, 'ptr', fixture.Hwnd, 'ptr', rect, 'uint', 2)
+            if NumGet(rect, 0, 'int') < 0 || NumGet(rect, 4, 'int') < 0 || NumGet(rect, 8, 'int') > viewport.width || NumGet(rect, 12, 'int') > viewport.height
+                throw Error('Нижняя правая кнопка недоступна после прокрутки при масштабе ' factor)
+            viewport.SetOffset(0, 0)
+            region := DllCall('CreateRectRgn', 'int', 0, 'int', 0, 'int', 0, 'int', 0, 'ptr')
+            clipped := DllCall('GetWindowRgn', 'ptr', fixture.Hwnd, 'ptr', region, 'int')
+            DllCall('DeleteObject', 'ptr', region)
+            if clipped
+                throw Error('Окно обрезано пользовательской областью')
+        } finally {
+            viewport.Dispose()
+            fixture.Destroy()
+        }
+    }
+    FileAppend 'OK: window bounds and accessible controls at 100%, 125%, 150%, 200%; horizontal and vertical scrolling`n', '*'
     FileAppend 'OK: native button events, pages, Change Log, dark lists, categories, key capture, reports, overlays, settings`n', '*'
     ExitApp
+    CaptureMassCommand(owner, command, serial) {
+        captured.Push(command)
+        if captured.Length = 1
+            owner.Stop()
+        return true
+    }
     FillPrompt() {
         DarkDialog.last.input.Value := 'Проверка'
         CheckClick(DarkDialog.last.buttons[1])

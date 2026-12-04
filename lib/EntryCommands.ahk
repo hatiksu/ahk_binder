@@ -8,6 +8,8 @@ class EntryCommands {
             this.selected[command] := IniRead(app.ini, 'EntryCommands', SubStr(command, 2), command = '/hidecheatinfo' || command = '/esp' || command = '/chide' ? '1' : '0') = '1'
         this.trigger := IniRead(app.ini, 'EntryCommands', 'Trigger', '.вход')
         this.key := IniRead(app.ini, 'EntryCommands', 'Key', '')
+        this.extraPath := app.dir '\entry-extra.txt'
+        this.extra := FileExist(this.extraPath) ? FileRead(this.extraPath, 'UTF-8') : ''
         this.running := false
         this.registeredTrigger := '', this.registeredKey := ''
     }
@@ -16,6 +18,7 @@ class EntryCommands {
         app.pages[page] := []
         app.Card(page, 272, 102, 884, 611)
         app.Button(page, 298, 122, 150, '← На главную', (*) => app.ShowPage('Основное'))
+        app.Button(page, 894, 122, 228, 'Свои команды', this.EditExtra.Bind(this))
         app.Label(page, 298, 178, 810, 'Отметь команды для запуска одним биндом', 14, , 700)
         this.buttons := Map()
         for index, command in EntryCommands.simpleCommands {
@@ -39,6 +42,46 @@ class EntryCommands {
         app.Button(page, 298, 578, 220, 'Сохранить бинд', this.Save.Bind(this), true)
         this.status := app.Label(page, 538, 586, 590, '', 9, 'B8B8C0')
         this.Refresh()
+    }
+    static ExtraQueue(text) {
+        commands := []
+        for line in StrSplit(text, '`n', '`r') {
+            line := Trim(line)
+            if line = ''
+                continue
+            if !RegExMatch(line, '^/[A-Za-z][A-Za-z0-9_]*(?: +[^{}\x00-\x1F]+)?$') || StrLen(line) > 500
+                throw ValueError('Некорректная команда: ' SubStr(line, 1, 60))
+            commands.Push(line)
+            if commands.Length > 50
+                throw ValueError('Можно добавить до 50 своих команд.')
+        }
+        return commands
+    }
+    EditExtra(*) {
+        g := DarkDialog.Window('Свои команды при входе', 760)
+        Theme.Add(g, 'Text', 'x24 y80 w712 h28', 'Команды выполняются после выбранных на главной странице.')
+        buttons := [['Ясная погода', '/setweatherlocal extrasunny'], ['Убрать снег', '/togglesnow 0'], ['Скрыть объявления', '/advtoggle 0']]
+        for index, item in buttons
+            Theme.Button(g, 'x' (24 + (index - 1) * 240) ' y124 w232 h38', item[1]).OnEvent('Click', Append.Bind(item[2]))
+        field := Theme.Add(g, 'Edit', 'x24 y182 w712 h260 Multi WantReturn VScroll Background252527 cEEEEF2', this.extra)
+        Theme.Dark(field)
+        error := Theme.Add(g, 'Text', 'x24 y458 w712 h42 cB8B8C0', '')
+        Theme.Button(g, 'x24 y518 w220 h38', 'Сохранить', '765DFF').OnEvent('Click', Commit)
+        this.extraEditor := {gui: g, field: field, save: Commit}
+        g.Show(A_Args.Length && A_Args[1] = '--check' ? 'Hide' : 'w760 h580')
+        Append(command, *) {
+            field.Value := RTrim(field.Value, '`r`n') (Trim(field.Value) = '' ? '' : '`r`n') command
+        }
+        Commit(*) {
+            try {
+                commands := EntryCommands.ExtraQueue(field.Value)
+                this.extra := this.app.Join(commands)
+                this.app.Write(this.extraPath, this.extra)
+                g.Destroy()
+                this.status.Text := 'Свои команды сохранены: ' commands.Length '.'
+            } catch as err
+                error.Text := err.Message
+        }
     }
     Refresh() {
         if !this.HasOwnProp('buttons')
@@ -161,6 +204,16 @@ class EntryCommands {
                 command .= ' ' id
             }
             commands.Push(command)
+        }
+        used := Map()
+        used.CaseSense := false
+        for command in commands
+            used[command] := true
+        for command in EntryCommands.ExtraQueue(this.extra) {
+            if !used.Has(command) {
+                used[command] := true
+                commands.Push(command)
+            }
         }
         return commands
     }

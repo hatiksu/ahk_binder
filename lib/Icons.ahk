@@ -4,7 +4,7 @@ class Icons {
     static prefixes := Map('⌂', 'home', '▱', 'layers', '⌨', 'keyboard', 'ϟ', 'zap', '▣', 'folder',
         '≡', 'history', '☝', 'mouse', '⚙', 'settings', '▤', 'history', '↻', 'refresh', '◉', 'discord', 'ⓘ', 'help', '↗', 'upload',
         '↓', 'download', '↑', 'upload', '+', 'plus', '−', 'minus', '×', 'close', '←', 'back',
-        '✥', 'move', '✓', 'check', '⌁', 'folder', '☷', 'sliders', '✦', 'sparkles', '●', 'check-circle', '○', 'circle')
+        '◷', 'clock', '✥', 'move', '✓', 'check', '⌁', 'folder', '☷', 'sliders', '✦', 'sparkles', '●', 'check-circle', '○', 'circle')
 
     static Init() {
         if this.token
@@ -155,6 +155,9 @@ class Icons {
                     this.Box(graphics, pen, 16.5, 5, 5, 4)
                 case 'sparkles':
                     this.Lines(graphics, pen, [12,2,15,9,22,12,15,15,12,22,9,15,2,12,9,9,12,2])
+                case 'clock':
+                    this.Circle(graphics, pen, 3, 3, 18)
+                    this.Lines(graphics, pen, [12,6,12,12,16,14])
                 case 'circle', 'check-circle':
                     this.Circle(graphics, pen, 3, 3, 18)
                     if name = 'check-circle'

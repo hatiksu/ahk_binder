@@ -33,9 +33,16 @@ class Theme {
         control := g.Add(type, this.Options(options), value)
         if type = 'Text' && InStr(options, 'BackgroundTrans') {
             control.GetPos(&x, &y, &width, &height)
-            loop this.panels.Length {
-                panel := this.panels[this.panels.Length - A_Index + 1]
-                if !DllCall('IsWindow', 'ptr', panel.Hwnd) || panel.Gui.Hwnd != g.Hwnd
+            panelCount := this.panels.Length
+            loop panelCount {
+                index := panelCount - A_Index + 1
+                panel := this.panels[index]
+                try hwnd := panel.Hwnd
+                catch {
+                    this.panels.RemoveAt(index)
+                    continue
+                }
+                if !DllCall('IsWindow', 'ptr', hwnd) || panel.Gui.Hwnd != g.Hwnd
                     continue
                 panel.GetPos(&px, &py, &pw, &ph)
                 if x >= px && y >= py && x + width <= px + pw && y + height <= py + ph {
@@ -94,10 +101,17 @@ class Theme {
     }
 
     static Restack() {
-        loop this.panels.Length {
-            c := this.panels[this.panels.Length - A_Index + 1]
-            if DllCall('IsWindow', 'ptr', c.Hwnd)
-                DllCall('SetWindowPos', 'ptr', c.Hwnd, 'ptr', 1, 'int', 0, 'int', 0, 'int', 0, 'int', 0, 'uint', 0x13)
+        panelCount := this.panels.Length
+        loop panelCount {
+            index := panelCount - A_Index + 1
+            c := this.panels[index]
+            try hwnd := c.Hwnd
+            catch {
+                this.panels.RemoveAt(index)
+                continue
+            }
+            if DllCall('IsWindow', 'ptr', hwnd)
+                DllCall('SetWindowPos', 'ptr', hwnd, 'ptr', 1, 'int', 0, 'int', 0, 'int', 0, 'int', 0, 'uint', 0x13)
         }
     }
 
@@ -153,6 +167,12 @@ class Theme {
         if msg = 0x82 {
             DllCall('comctl32\RemoveWindowSubclass', 'ptr', hwnd, 'ptr', this.proc, 'uptr', id)
             this.items.Delete(hwnd)
+            panelCount := this.panels.Length
+            loop panelCount {
+                index := panelCount - A_Index + 1
+                if this.panels[index] = item.control
+                    this.panels.RemoveAt(index)
+            }
         }
         result := DllCall('comctl32\DefSubclassProc', 'ptr', hwnd, 'uint', msg, 'uptr', wp, 'ptr', lp, 'ptr')
         if msg = 0xC && !item.panel
@@ -271,6 +291,9 @@ class Theme {
         dark := Buffer(4, 0)
         NumPut('int', 1, dark)
         DllCall('dwmapi\DwmSetWindowAttribute', 'ptr', g.Hwnd, 'uint', 20, 'ptr', dark, 'uint', 4)
+        corner := Buffer(4, 0)
+        NumPut('uint', 2, corner)
+        DllCall('dwmapi\DwmSetWindowAttribute', 'ptr', g.Hwnd, 'uint', 33, 'ptr', corner, 'uint', 4)
     }
 
     static List(c, columns) {
