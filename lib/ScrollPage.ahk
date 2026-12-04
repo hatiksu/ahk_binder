@@ -47,7 +47,8 @@ class ScrollPage {
     Finish() {
         this.total := this.nextY + 4
         this.content.Show('x0 y0 w' this.contentWidth ' h' this.total ' NoActivate')
-        this.viewport.Show('x' this.x ' y' this.y ' w' this.width ' h' this.height ' NoActivate')
+        this.viewport.Show('w' this.width ' h' this.height ' NoActivate')
+        DllCall('SetWindowPos', 'ptr', this.viewport.Hwnd, 'ptr', 0, 'int', Round(this.x * A_ScreenDPI / 96), 'int', Round(this.y * A_ScreenDPI / 96), 'int', 0, 'int', 0, 'uint', 0x15)
         this.SetOffset(0)
         this.viewport.Hide()
     }

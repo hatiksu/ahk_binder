@@ -80,6 +80,26 @@ class Theme {
         control.SetFont(options, family = '' ? this.family : family)
     }
 
+    static TextFits(control) {
+        dc := DllCall('GetDC', 'ptr', control.Hwnd, 'ptr')
+        font := DllCall('SendMessageW', 'ptr', control.Hwnd, 'uint', 0x31, 'uptr', 0, 'ptr', 0, 'ptr')
+        previous := DllCall('SelectObject', 'ptr', dc, 'ptr', font, 'ptr')
+        size := Buffer(8)
+        DllCall('GetTextExtentPoint32W', 'ptr', dc, 'str', control.Text, 'int', StrLen(control.Text), 'ptr', size)
+        DllCall('SelectObject', 'ptr', dc, 'ptr', previous)
+        DllCall('ReleaseDC', 'ptr', control.Hwnd, 'ptr', dc)
+        bounds := Buffer(16)
+        DllCall('GetClientRect', 'ptr', control.Hwnd, 'ptr', bounds)
+        return NumGet(size, 0, 'int') + 6 <= NumGet(bounds, 8, 'int') && NumGet(size, 4, 'int') <= NumGet(bounds, 12, 'int')
+    }
+    static FitBrand(control) {
+        loop 17 {
+            this.Font(control, 's' (15 - (A_Index - 1) * 0.5) ' w700 italic')
+            if this.TextFits(control)
+                break
+        }
+    }
+
     static Button(g, options, text, color := '303033') {
         c := g.AddButton(options ' +0x4000000', text)
         c.SetFont('w600')

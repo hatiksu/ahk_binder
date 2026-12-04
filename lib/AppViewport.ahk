@@ -37,12 +37,8 @@ class AppViewport {
         }
     }
     WorkArea() {
-        monitor := DllCall('MonitorFromWindow', 'ptr', DllCall('GetForegroundWindow', 'ptr'), 'uint', 2, 'ptr')
-        info := Buffer(40)
-        NumPut('uint', 40, info)
-        if !DllCall('GetMonitorInfoW', 'ptr', monitor, 'ptr', info)
-            return {left: 0, top: 0, right: A_ScreenWidth, bottom: A_ScreenHeight}
-        return {left: NumGet(info, 20, 'int'), top: NumGet(info, 24, 'int'), right: NumGet(info, 28, 'int'), bottom: NumGet(info, 32, 'int')}
+        MonitorGetWorkArea(MonitorGetPrimary(), &left, &top, &right, &bottom)
+        return {left: left, top: top, right: right, bottom: bottom}
     }
     Show(area := 0, hidden := false) {
         if !area

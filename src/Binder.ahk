@@ -52,7 +52,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.14.0'
+        this.version := '0.14.1'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -1299,7 +1299,7 @@ RunChecks() {
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v0.14.0', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.14.1', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')
@@ -1430,6 +1430,28 @@ RunChecks() {
             fixture.Destroy()
         }
     }
+    workArea := app.viewport.WorkArea()
+    MonitorGetWorkArea(MonitorGetPrimary(), &primaryLeft, &primaryTop, &primaryRight, &primaryBottom)
+    if workArea.left != primaryLeft || workArea.right != primaryRight || workArea.top != primaryTop || workArea.bottom != primaryBottom
+        throw Error('Для запуска выбран не основной монитор')
+    rect := Buffer(16)
+    DllCall('GetWindowRect', 'ptr', app.guideScroll.viewport.Hwnd, 'ptr', rect)
+    DllCall('MapWindowPoints', 'ptr', 0, 'ptr', app.window.Hwnd, 'ptr', rect, 'uint', 2)
+    if Abs(NumGet(rect, 0, 'int') - Round(app.guideScroll.x * A_ScreenDPI / 96)) > 1 || Abs(NumGet(rect, 4, 'int') - Round(app.guideScroll.y * A_ScreenDPI / 96)) > 1
+        throw Error('Прокручиваемая страница смещена относительно родителя')
+    oldFamily := Theme.family, oldScale := Theme.scale
+    for family in ['Segoe UI', 'Arial', 'Tahoma', 'Verdana', 'Consolas'] {
+        for scale in [85, 100, 120] {
+            Theme.family := family, Theme.scale := scale
+            sample := Gui()
+            heading := sample.AddText('x0 y0 w175 h34 +0x20C', 'Binder by Hatiksu')
+            Theme.FitBrand(heading)
+            if !Theme.TextFits(heading)
+                throw Error('Не помещается название со шрифтом ' family ' ' scale)
+            sample.Destroy()
+        }
+    }
+    Theme.family := oldFamily, Theme.scale := oldScale
     FileAppend 'OK: window bounds and accessible controls at 100%, 125%, 150%, 200%; horizontal and vertical scrolling`n', '*'
     FileAppend 'OK: native button events, pages, Change Log, dark lists, categories, key capture, reports, overlays, settings`n', '*'
     ExitApp
