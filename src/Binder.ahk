@@ -52,7 +52,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.14.2'
+        this.version := '0.14.3'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -402,7 +402,7 @@ class Binder extends BinderView {
                 options .= '*'
             name := ':' options ':' registration.key
             try {
-                Hotstring name, this.Emit.Bind(this, item.text, false), 'On'
+                Hotstring name, this.EmitTrigger.Bind(this, item.text), 'On'
                 this.registered.Push(name)
             } catch as err
                 failures.Push(item.key ': ' err.Message)
@@ -445,7 +445,7 @@ class Binder extends BinderView {
             actions.Push({type: 'text', value: text})
     }
 
-    BuildActions(text) {
+    BuildActions(text, endChar := '') {
         for name, field in this.variables
             text := StrReplace(text, '%' name '%', field.Value)
         text := this.PrepareCommands(text)
@@ -475,10 +475,17 @@ class Binder extends BinderView {
         }
         if pos <= StrLen(text)
             this.AppendText(actions, SubStr(text, pos))
+        if (endChar = '`n' || endChar = '`r') && actions.Length && (actions[-1].type != 'key' || actions[-1].value != 'Enter')
+            actions.Push({type: 'key', value: 'Enter'})
         return actions
     }
 
-    Emit(text, openChat, *) {
+    EmitTrigger(text, *) {
+        endChar := A_EndChar
+        this.Emit(text, false, endChar)
+    }
+
+    Emit(text, openChat, endChar := '', *) {
         if this.mass.running
             return
         if !(openChat ? this.context() : this.triggerContext())
@@ -486,7 +493,7 @@ class Binder extends BinderView {
         target := WinExist('A')
         SetKeyDelay -1, -1
         Hotstring 'Reset'
-        actions := this.BuildActions(text)
+        actions := this.BuildActions(text, openChat ? '' : endChar)
         if openChat {
             for modifier in ['Ctrl', 'Alt', 'Shift', 'LWin', 'RWin']
                 KeyWait modifier
@@ -1017,6 +1024,20 @@ RunChecks() {
     merged := app.BuildActions('Привет{space 2}мир{!}{enter}')
     if merged.Length != 2 || merged[1].value != 'Привет  мир!' || merged[2].value != 'Enter'
         throw Error('Сообщение разбивается на отдельные части')
+    for template in ['/ctp 1 2 3', '/templeader 7{space}', 'Приветствую.{enter}', 'Приветствую.{rep}', 'Приветствую.{enter}{rep}'] {
+        actions := app.BuildActions(template, '`n')
+        enterCount := 0
+        for action in actions
+            if action.type = 'key' && action.value = 'Enter'
+                enterCount += 1
+        if enterCount != 1 || actions[-1].value != 'Enter'
+            throw Error('Enter не отправляет триггер один раз: ' template)
+    }
+    spaceActions := app.BuildActions('/ctp 1 2 3', ' ')
+    if spaceActions.Length != 1 || spaceActions[1].type != 'text'
+        throw Error('Пробел неожиданно отправляет команду')
+    if app.BuildActions('/ctp 1 2 3', '`r')[-1].value != 'Enter'
+        throw Error('Не обработано окончание строки CR')
     first := app.BuildActions('Приветствую.{enter}{rep}')
     second := app.BuildActions('Здравствуйте.{rep}')
     if first.Length != 2 || first[2].value != 'Enter' || second.Length != 2 || second[2].value != 'Enter'
@@ -1305,7 +1326,7 @@ RunChecks() {
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v0.14.2', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.14.3', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')
