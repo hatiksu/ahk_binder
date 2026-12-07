@@ -159,7 +159,6 @@ class AdminTools {
         this.reference.OnEvent('ItemSelect', this.ShowCommand.Bind(this))
         this.syntax := app.Add(page, 'Edit', 'x298 y532 w824 h66 ReadOnly Background252527 cEEEEF2', '')
         app.Button(page, 298, 632, 264, 'Создать бинд', this.CreateBind.Bind(this), true)
-        app.Button(page, 578, 632, 264, 'Одежда гос. организаций', (*) => Run('https://wiki.majestic-rp.ru/ru/clothes/male?filters=stateAllowed'))
         this.Search()
     }
     Search(*) {

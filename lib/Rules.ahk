@@ -21,16 +21,20 @@ class Rules {
         app := this.app, page := 'Правила'
         app.pages[page] := []
         app.Card(page, 272, 102, 884, 611)
-        this.query := app.RoundedInput(page, 298, 122, 824, 38, '')
-        SendMessage 0x1501, 1, StrPtr('Поиск по всем правилам, номеру пункта или слову'), this.query
+        this.query := app.RoundedInput(page, 298, 122, 680, 40, '')
+        app.Button(page, 994, 122, 128, 'Очистить', this.ClearQuery.Bind(this), false, 40)
+        SendMessage 0x1501, 1, StrPtr('Поиск по тексту или номеру: 5.10 ОПП'), this.query
         this.query.OnEvent('Change', (*) => SetTimer(this.queryCallback, -180))
-        this.results := app.Add(page, 'ListView', 'x298 y180 w824 h412 -Multi', ['Раздел правил'])
-        app.Columns(this.results, [808])
-        this.results.OnEvent('ItemSelect', this.Select.Bind(this))
-        this.results.OnEvent('Click', this.ClickRule.Bind(this))
+        this.panel := RulesPanel(this, app.window, 'x298 y178 w824 h420')
+        app.pages[page].Push(this.panel.host)
         app.Button(page, 298, 610, 200, 'Обновить правила', this.Sync.Bind(this))
-        app.Button(page, 514, 610, 200, 'Открыть источник', this.OpenSource.Bind(this))
+        this.sourceButton := app.Button(page, 514, 610, 200, 'Открыть источник', this.OpenSource.Bind(this))
         this.status := app.Label(page, 298, 666, 824, '', 9, 'A9A9B3', , 34)
+        this.Search()
+    }
+    ClearQuery(*) {
+        this.query.Value := ''
+        this.query.Focus()
         this.Search()
     }
     Start(*) {
@@ -75,16 +79,13 @@ class Rules {
         return result
     }
     Search(*) {
-        SendMessage 0xB, 0, 0, this.results
-        this.results.Delete()
         this.rows := []
         query := Trim(RegExReplace(this.query.Value, '\s+', ' '))
         numbered := RegExMatch(query, '(?<![\d.])(\d+[.,]\d+(?:\.\d+)*)(?![\d.])', &numberMatch) ? StrReplace(numberMatch[1], ',', '.') : ''
         pending := []
         for index, topic in this.catalog {
-            if query = '' {
+            if query = '' || Rules.Matches(topic.title ' ' topic.short, query) {
                 this.rows.Push({index: index, position: 0})
-                this.results.Add('', topic.title)
                 continue
             }
             for block in Rules.Blocks(StrReplace(topic.text, '`r')) {
@@ -99,22 +100,12 @@ class Rules {
         }
         for entry in pending
             this.AddResult(entry)
-        this.app.Columns(this.results, [808])
-        SendMessage 0xB, 1, 0, this.results
-        this.results.Redraw()
-        if this.rows.Length
-        {
-            rowIndex := 1
-            if query = ''
-                for index, entry in this.rows
-                    if entry.index = this.selected
-                        rowIndex := index
-            this.results.Modify(rowIndex, 'Select Focus')
-            this.Select(this.results, rowIndex, true)
-        }
-        else {
-            this.status.Text := 'Совпадений нет'
-        }
+        this.currentRow := 1
+        if query = ''
+            for index, entry in this.rows
+                if entry.index = this.selected
+                    this.currentRow := index
+        this.Read()
         if !this.busy {
             loaded := 0
             for topic in this.catalog
@@ -124,49 +115,29 @@ class Rules {
     }
     AddResult(entry) {
         this.rows.Push(entry)
-        topic := this.catalog[entry.index]
-        this.results.Add('', entry.number ' ' topic.title)
+
     }
     Key(key, hwnd) {
-        if hwnd = this.results.Hwnd && key = 13 {
-            this.Read()
-            return true
-        }
-        if hwnd = this.query.Hwnd && (key = 40 || key = 13) {
-            this.results.Focus()
-            return true
-        }
         if key = 27 && hwnd = this.query.Hwnd {
             this.query.Value := ''
+            this.Search()
             return true
         }
         if key = 70 && GetKeyState('Ctrl', 'P') {
             this.query.Focus()
             return true
         }
+        if key = 13 && hwnd = this.query.Hwnd {
+            this.panel.host.Focus()
+            return true
+        }
         return false
     }
-    Select(control, row, selected) {
-        if !selected || row < 1 || row > this.rows.Length
-            return
-        entry := this.rows[row]
-        this.selected := entry.index
-        topic := this.catalog[this.selected]
-    }
-    ClickRule(control, row) {
-        if row > 0
-            this.Read()
-    }
     Read(*) {
-        row := this.results.GetNext()
-        if !row || row > this.rows.Length
-            return
-        entry := this.rows[row], topic := this.catalog[entry.index]
-        source := FileExist(this.cache '\' topic.id '.txt') ? IniRead(this.cache '\' topic.id '.ini', 'State', 'Source', 'mirror') : 'mirror'
-        description := source = 'online' ? 'Официальный форум Majestic RP' : 'Сохранённая копия Majestic.wiki. С форумом не сверена.'
-        if !this.HasOwnProp('reader')
-            this.reader := RuleReader()
-        this.reader.Open(topic, Trim(this.query.Value), entry.position, description)
+        this.sourceButton.Enabled := this.rows.Length > 0
+        if this.rows.Length && this.currentRow <= this.rows.Length
+            this.selected := this.rows[this.currentRow].index
+        this.panel.Render()
     }
     OpenSource(*) {
         Run this.catalog[this.selected].url

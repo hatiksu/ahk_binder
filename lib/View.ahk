@@ -30,9 +30,11 @@ class BinderView extends BinderFeatures {
             this.nav[name] := button
             this.pages[name] := []
         }
-        this.ButtonHeaderRules := Theme.Button(g, 'x936 y22 w138 h30', 'Правила')
+        this.ButtonHeaderClothes := Theme.Button(g, 'x750 y22 w198 h30', 'Одежда гос. организаций')
+        this.ButtonHeaderClothes.OnEvent('Click', (*) => Run('https://wiki.majestic-rp.ru/ru/clothes/male?filters=stateAllowed'))
+        this.ButtonHeaderRules := Theme.Button(g, 'x960 y22 w114 h30', 'Правила')
         this.ButtonHeaderRules.OnEvent('Click', (*) => this.rules.Open())
-        this.pageTitle := Theme.Add(g, 'Text', 'x272 y25 w640 h30 BackgroundTrans', 'Основное')
+        this.pageTitle := Theme.Add(g, 'Text', 'x272 y25 w460 h30 BackgroundTrans', 'Основное')
         Theme.Font(this.pageTitle, 's17 w700')
         this.pageTitle.OnEvent('Click', (*) => PostMessage(0xA1, 2, 0, , g))
         this.pageSubtitle := Theme.Add(g, 'Text', 'x272 y61 w760 h22 cA9A9B1 BackgroundTrans', '')

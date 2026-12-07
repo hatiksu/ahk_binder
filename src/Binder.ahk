@@ -43,6 +43,7 @@ SetKeyDelay 25, 25
 #Include ..\lib\Appearance.ahk
 #Include ..\lib\AdminTools.ahk
 #Include ..\lib\Rules.ahk
+#Include ..\lib\RulesPanel.ahk
 #Include ..\lib\RuleReader.ahk
 #Include ..\lib\Features.ahk
 #Include ..\lib\View.ahk
@@ -52,7 +53,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.14.3'
+        this.version := '0.15.0'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -1200,13 +1201,22 @@ RunChecks() {
     if app.rows.Length != 0
         throw Error('Триггер не удалён из избранного')
     app.ToggleFavoriteFilter()
-    if app.rules.results.GetCount('Column') != 1
-        throw Error('В списке разделов остались лишние столбцы')
     app.rules.query.Value := '5.10 ОПП'
     app.rules.Search()
     app.rules.Read()
-    if !app.rules.HasOwnProp('reader') || !InStr(app.rules.reader.browser.Document.body.innerText, '5.10')
+    if !InStr(app.rules.panel.browser.Document.body.innerText, '5.10')
         throw Error('Не открывается оформленный текст правила')
+    app.rules.query.Value := 'Правила перехвата поставок'
+    app.rules.Search()
+    if app.rules.rows.Length != 1 || app.rules.rows[1].HasOwnProp('number')
+        throw Error('Поиск названия раздела дублирует каждый пункт')
+    app.rules.ClearQuery()
+    app.rules.panel.browser.Document.parentWindow.execScript("document.title='rule:2'", 'JScript')
+    Sleep 200
+    if app.rules.currentRow != 2 || app.rules.selected != app.rules.rows[2].index
+        throw Error('Не работает выбор раздела внутри нового просмотра')
+    if !InStr(RulesPanel.Highlight('<span>слово</span>', 'слово'), '<mark>слово</mark>') || RulesPanel.Highlight('<span>текст</span>', 'span') != '<span>текст</span>'
+        throw Error('Подсветка повредила разметку или не выделила текст')
     headings := RuleReader.Format('1. Общее положение`n1.1 Текст пункта | WARN.`n2. Правила для государственных организаций')
     if !InStr(headings, '<h2 class="section-heading">1. Общее положение</h2>') || !InStr(headings, '<h2 class="section-heading">2. Правила для государственных организаций</h2>') || InStr(headings, '<h2 class="section-heading">1.1')
         throw Error('Заголовки разделов не выделены отдельно от пунктов')
@@ -1224,12 +1234,6 @@ RunChecks() {
         throw Error('В тексте осталась служебная подпись')
     if InStr(RuleReader.Html({title: 'Тест', text: '1.1`n<script>alert(1)</script>'}, '', ''), '<script>')
         throw Error('HTML правил не экранирован')
-    app.rules.reader.gui.Show('NoActivate w1000 h700')
-    Sleep 220
-    if app.rules.reader.browser.Document.documentElement.scrollTop <= 0 && app.rules.reader.browser.Document.body.scrollTop <= 0
-        throw Error('Окно правил не прокрутилось к найденному пункту')
-    app.rules.reader.gui.Destroy()
-    app.rules.DeleteProp('reader')
     themeIni := app.rootDir '\theme-test.ini'
     IniWrite 'Синяя', themeIni, 'Appearance', 'Theme'
     IniWrite 'Arial', themeIni, 'Appearance', 'Font'
@@ -1286,7 +1290,7 @@ RunChecks() {
     app.rules.Search()
     if app.rules.rows.Length != 1
         throw Error('Не работает поиск в формате номер и сокращение')
-    if !InStr(app.rules.results.GetText(1), 'Основные правила проекта')
+    if !InStr(app.rules.panel.browser.Document.body.innerText, 'Основные правила проекта')
         throw Error('В результате поиска нет полного названия раздела')
     if Rules.Matches('5.100 ОПП', '5.10 ОПП')
         throw Error('Номер правила совпадает частично')
@@ -1314,9 +1318,9 @@ RunChecks() {
     DirCreate app.updater.folder
     FileAppend 'Описание обновления', app.updater.folder '\notes.txt', 'UTF-8'
     IniWrite 'ready', app.updater.folder '\state.ini', 'State', 'Result'
-    IniWrite 'v0.15.0', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.16.0', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
-    if app.updater.tag != 'v0.15.0' || !app.updater.downloadButton.Enabled || app.updater.notes.Value != 'Описание обновления'
+    if app.updater.tag != 'v0.16.0' || !app.updater.downloadButton.Enabled || app.updater.notes.Value != 'Описание обновления'
         throw Error('Не показана доступная новая версия')
     if !app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Не показано уведомление об обновлении')
@@ -1326,7 +1330,7 @@ RunChecks() {
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v0.14.3', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.15.0', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')
