@@ -1,4 +1,5 @@
 class BinderFeatures {
+    static checkRun := A_TickCount
     static factionIDs := Map('LSPD', 1, 'EMS', 2, 'LSCSD', 3, 'SANG', 4, 'GOV', 5, 'WN', 6, 'FIB', 7, 'BALLAS', 8, 'VAGOS', 9, 'FAM', 10, 'BLOODS', 11, 'MARA', 12)
 
     GetFactionID(name := '') {
@@ -8,7 +9,7 @@ class BinderFeatures {
     InitProfile() {
         this.rootDir := Resources.AppDir '\data'
         if A_Args.Length && A_Args[1] = '--check'
-            this.rootDir := Resources.AppDir '\work\check-data-' DllCall('GetCurrentProcessId', 'uint')
+            this.rootDir := Resources.AppDir '\work\check-data-' DllCall('GetCurrentProcessId', 'uint') '-' BinderFeatures.checkRun
         DirCreate this.rootDir
         this.appIni := this.rootDir '\app.ini'
         this.profile := IniRead(this.appIni, 'Profiles', 'Current', 'Основной')

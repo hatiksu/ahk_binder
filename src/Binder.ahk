@@ -41,7 +41,6 @@ SetKeyDelay 25, 25
 #Include ..\lib\Updater.ahk
 #Include ..\lib\ReleaseNotes.ahk
 #Include ..\lib\Appearance.ahk
-#Include ..\lib\AdminTools.ahk
 #Include ..\lib\Rules.ahk
 #Include ..\lib\RulesPanel.ahk
 #Include ..\lib\RuleReader.ahk
@@ -53,7 +52,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.15.0'
+        this.version := '0.15.1'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -83,7 +82,6 @@ class Binder extends BinderView {
         this.clicker := Clicker(this)
         this.updater := Updater(this)
         this.appearance := Appearance(this)
-        this.adminTools := AdminTools(this)
         this.rules := Rules(this)
         this.Build()
         this.Activate()
@@ -433,8 +431,7 @@ class Binder extends BinderView {
             return true
         if A_Args.Length && (A_Args[1] = '--check' || A_Args[1] = '--ui-test')
             return false
-        DllCall('GetWindowThreadProcessId', 'ptr', active, 'uint*', &ownerPID := 0)
-        return ownerPID != 0 && ownerPID != this.ownPID
+        return this.context()
     }
 
     AppendText(actions, text) {
@@ -605,7 +602,7 @@ class Binder extends BinderView {
 }
 
 RunChecks() {
-    checkData := Resources.AppDir '\work\check-data-' DllCall('GetCurrentProcessId', 'uint')
+    checkData := Resources.AppDir '\work\check-data-' DllCall('GetCurrentProcessId', 'uint') '-' BinderFeatures.checkRun
     DirCreate checkData
     IniWrite 37, checkData '\settings.ini', 'Reports', 'Norm'
     app := Binder()
@@ -698,7 +695,7 @@ RunChecks() {
     if app.search.Value != ''
         throw Error('Не работает очистка поиска')
     FileAppend 'OK: duplicate detection, malformed lines, action preservation, pages, search`n', '*'
-    for name in ['Оверлеи', 'Репорты', 'Бинды клавиш', 'Триггеры', 'Мероприятия', 'Фам-таймеры', 'Памятка', 'Настройки', 'Основное'] {
+    for name in ['Оверлеи', 'Репорты', 'Бинды клавиш', 'Триггеры', 'Настройки', 'Основное'] {
         CheckClick(app.nav[name])
         if app.currentPage != name
             throw Error('Не работает кнопка раздела: ' name)
@@ -1169,16 +1166,26 @@ RunChecks() {
         throw Error('Допущен конфликт клавиш')
     app.mass.keyField.Value := ''
     app.mass.SaveKey()
+    app.clicker.Start()
+    if app.clicker.running || app.TriggerAllowed()
+        throw Error('Кликер или триггеры работают вне игры')
+    savedClickContext := app.context
+    app.context := (*) => true
     Critical
     try {
         app.clicker.Start()
         if !app.clicker.running
-            throw Error('Кликер не запущен вне игры')
+            throw Error('Кликер не запущен в игровом контексте')
+        app.context := (*) => false
+        app.clicker.Tick()
+        if app.clicker.running
+            throw Error('Кликер продолжил работу после ухода из игры')
         app.clicker.Stop()
         if app.clicker.running
             throw Error('Кликер не остановлен')
     } finally {
         app.clicker.Stop()
+        app.context := savedClickContext
         Critical 'Off'
     }
     app.search.Value := ''
@@ -1215,8 +1222,35 @@ RunChecks() {
     Sleep 200
     if app.rules.currentRow != 2 || app.rules.selected != app.rules.rows[2].index
         throw Error('Не работает выбор раздела внутри нового просмотра')
-    if !InStr(RulesPanel.Highlight('<span>слово</span>', 'слово'), '<mark>слово</mark>') || RulesPanel.Highlight('<span>текст</span>', 'span') != '<span>текст</span>'
+    if !InStr(RulesPanel.Highlight('<span>слово</span>', 'слово'), '<span class="hit">слово</span>') || RulesPanel.Highlight('<span>текст</span>', 'span') != '<span>текст</span>'
         throw Error('Подсветка повредила разметку или не выделила текст')
+    Sleep 150
+    nav := app.rules.panel.browser.Document.getElementById('navigation')
+    article := app.rules.panel.browser.Document.getElementById('reader')
+    if nav.currentStyle.position != 'absolute' || article.currentStyle.position != 'absolute' || nav.offsetWidth <= 0 || article.offsetWidth <= 0 || nav.offsetWidth > article.offsetLeft
+        throw Error('Колонки правил не разделены: навигация ' nav.offsetWidth ', текст ' article.offsetLeft '/' article.offsetWidth)
+    if app.rules.panel.browser.Document.getElementById('p1').currentStyle.display != 'block'
+        throw Error('Пункты правил склеены в одну строку')
+    block := app.rules.panel.browser.Document.getElementById('p1')
+    previousHtml := block.innerHTML
+    sampleText := ''
+    loop 30
+        sampleText .= 'Текст для проверки переноса строки. '
+    block.innerHTML := sampleText
+    block.className := 'rule'
+    normalHeight := block.offsetHeight, normalWidth := block.offsetWidth
+    block.className := 'rule found'
+    if block.offsetHeight != normalHeight || block.offsetWidth != normalWidth
+        throw Error('Подсветка пункта меняет размеры и переносы текста')
+    block.innerHTML := RulesPanel.Highlight(sampleText, 'Текст')
+    if block.offsetHeight != normalHeight
+        throw Error('Подсветка слова меняет высоту пункта')
+    block.innerHTML := previousHtml
+    app.rules.panel.browser.Document.getElementById('navigation').scrollTop := 100
+    app.rules.Read()
+    Sleep 150
+    if app.rules.panel.browser.Document.getElementById('navigation').scrollTop < 80
+        throw Error('Выбор раздела сбросил прокрутку навигации')
     headings := RuleReader.Format('1. Общее положение`n1.1 Текст пункта | WARN.`n2. Правила для государственных организаций')
     if !InStr(headings, '<h2 class="section-heading">1. Общее положение</h2>') || !InStr(headings, '<h2 class="section-heading">2. Правила для государственных организаций</h2>') || InStr(headings, '<h2 class="section-heading">1.1')
         throw Error('Заголовки разделов не выделены отдельно от пунктов')
@@ -1330,7 +1364,7 @@ RunChecks() {
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v0.15.0', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.15.1', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')
@@ -1400,30 +1434,11 @@ RunChecks() {
             gmCount += 1
     if gmCount != 1
         throw Error('Дублируется команда из своего списка и основных настроек')
-    app.adminTools.familyFields['Family'].Value := '42'
-    app.adminTools.familyFields['Radius'].Value := '150'
-    app.adminTools.familyFields['Minutes'].Value := '120'
-    app.adminTools.familyFields['Timer'].Value := '123'
-    if app.adminTools.FamilyCommand('start') != '/startfamtimer 42 150 120' || app.adminTools.FamilyCommand('continue') != '/continuefamtimer 123'
-        throw Error('Неверные команды семейных таймеров')
-    if app.adminTools.FamilyCommand('on') != '/feventon 42' || app.adminTools.FamilyCommand('off') != '/feventoff 42'
-        throw Error('Неверные команды семейных мероприятий')
-    for name, commands in app.adminTools.vehicles {
-        if commands.Length < 6 || MassPunishments.Queue(app.Join(commands)).Length != commands.Length
-            throw Error('Неверный транспортный шаблон ' name)
-    }
-    app.adminTools.PrepareVehicles()
-    if app.currentPage != 'Массовые наказания' || app.mass.running || !InStr(app.mass.input.Value, '/ctp ')
-        throw Error('Шаблон запущен без игрового бинда или не подготовлен')
-    app.adminTools.query.Value := 'снег'
-    app.adminTools.Search()
-    if app.adminTools.referenceRows.Length != 1 || app.adminTools.referenceRows[1][1] != '/togglesnow'
-        throw Error('Не работает поиск в памятке')
     app.clicker.ChooseMode('hold')
     if Clicker(app).mode != 'hold'
         throw Error('Не сохранился режим удержания кликера')
     app.clicker.ChooseMode('toggle')
-    FileAppend 'OK: saved mass queue, stop after current command, resume without duplicates, custom entry commands, event templates and family timers`n', '*'
+    FileAppend 'OK: saved mass queue, stop after current command, resume without duplicates, custom entry commands, game-only clicker and triggers`n', '*'
     FileAppend 'OK: mass commands, duplicates, invalid input, frozen queue and cancellation`n', '*'
     for factor in [1, 1.25, 1.5, 2] {
         fixture := Gui('-Caption +Border')

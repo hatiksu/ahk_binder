@@ -6,6 +6,7 @@ class Clicker {
         this.key := IniRead(app.ini, 'Clicker', 'Key', '')
         this.button := IniRead(app.ini, 'Clicker', 'Button', 'Left') = 'Right' ? 'Right' : 'Left'
         this.tickCallback := this.Tick.Bind(this)
+        this.watchCallback := this.Watch.Bind(this)
     }
     Build() {
         app := this.app, page := 'Кликер'
@@ -92,6 +93,10 @@ class Clicker {
             this.status.Text := err.Message
             return
         }
+        if !this.app.context() {
+            this.status.Text := 'Кликер доступен только в игре.'
+            return
+        }
         if this.app.mass.running || this.app.entry.running {
             this.status.Text := 'Дождись завершения отправки команд.'
             return
@@ -100,14 +105,24 @@ class Clicker {
         IniWrite interval, this.app.ini, 'Clicker', 'Interval'
         this.running := true, this.count := 0
         this.status.Text := 'Кликер запущен.'
+        SetTimer this.watchCallback, 100
         SetTimer this.tickCallback, -1
     }
     Stop(*) {
         SetTimer this.tickCallback, 0
+        SetTimer this.watchCallback, 0
         this.running := false
         this.status.Text := 'Кликер остановлен'
     }
+    Watch() {
+        if this.running && !this.app.context()
+            this.Stop()
+    }
     Tick() {
+        if !this.app.context() {
+            this.Stop()
+            return
+        }
         if !this.running
             return
         try {
