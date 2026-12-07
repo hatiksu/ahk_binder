@@ -2,7 +2,6 @@ import base64
 import hashlib
 import re
 import zlib
-import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,12 +48,6 @@ def build(destination=None):
     destination = Path(destination) if destination else ROOT / 'outputs' / 'Binder-by-Hatiksu.ahk'
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(result, encoding='utf-8-sig')
-    if destination.parent == ROOT / 'outputs':
-        bridge = destination.parent / f'Binder-by-Hatiksu-v{version}.zip'
-        with zipfile.ZipFile(bridge, 'w', zipfile.ZIP_DEFLATED) as archive:
-            prefix = f'Binder-by-Hatiksu-v{version}/'
-            archive.writestr(prefix + 'Binder by Hatiksu.ahk', destination.read_bytes())
-            archive.write(ROOT / 'lib' / 'UpdateWorker.ps1', prefix + 'lib/UpdateWorker.ps1')
     print(f'{destination.name}: {destination.stat().st_size} байт, версия {version}')
     return destination
 
