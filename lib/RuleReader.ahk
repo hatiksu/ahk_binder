@@ -54,10 +54,6 @@ class RuleReader {
             heading := this.IsHeading(line)
             note := RegExMatch(line, '^(Исключение|Примечание|Пояснение|Пример):')
             bullet := RegExMatch(line, '^[-*•]\s+(.+)$', &item)
-            if listing && note {
-                output .= '<br>' this.InlineRule(line)
-                continue
-            }
             if heading {
                 if listing
                     output .= '</li></ul>'
