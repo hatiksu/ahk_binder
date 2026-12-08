@@ -40,6 +40,7 @@ SetKeyDelay 25, 25
 #Include ..\lib\TriggerIndex.ahk
 #Include ..\lib\Updater.ahk
 #Include ..\lib\ReleaseNotes.ahk
+#Include ..\lib\StartupScreen.ahk
 #Include ..\lib\Appearance.ahk
 #Include ..\lib\Rules.ahk
 #Include ..\lib\RulesPanel.ahk
@@ -52,7 +53,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.15.1'
+        this.version := '1.15.1'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -69,6 +70,7 @@ class Binder extends BinderView {
         this.context := (*) => this.gameWindow.Active()
         this.testChatHwnd := 0
         this.testInputHwnd := 0
+        this.triggersEverywhere := IniRead(this.ini, 'Input', 'TriggersEverywhere', '0') = '1'
         this.triggerContext := this.TriggerAllowed.Bind(this)
         this.testKeyHandler := this.TestKeyDown.Bind(this)
         OnMessage(0x100, this.testKeyHandler)
@@ -431,7 +433,16 @@ class Binder extends BinderView {
             return true
         if A_Args.Length && (A_Args[1] = '--check' || A_Args[1] = '--ui-test')
             return false
-        return this.context()
+        if !this.triggersEverywhere
+            return this.context()
+        DllCall('GetWindowThreadProcessId', 'ptr', active, 'uint*', &ownerPID := 0)
+        return ownerPID != this.ownPID
+    }
+
+    ToggleTriggerScope(*) {
+        this.triggersEverywhere := !this.triggersEverywhere
+        IniWrite this.triggersEverywhere ? 1 : 0, this.ini, 'Input', 'TriggersEverywhere'
+        this.triggerScope.Text := 'Триггеры: ' (this.triggersEverywhere ? 'во всех приложениях' : 'только в игре')
     }
 
     AppendText(actions, text) {
@@ -988,7 +999,7 @@ RunChecks() {
     app.search.Value := '/hatiksu_test'
     app.ScheduleSearch()
     Sleep 220
-    if !app.searchPending
+    if !app.searchPending && DllCall('GetForegroundWindow', 'ptr') != app.window.Hwnd
         throw Error('Поиск не отложен в неактивном окне')
     app.Refresh()
     if app.rows.Length != 1 || app.rows[1].key != '/hatiksu_test'
@@ -1251,6 +1262,29 @@ RunChecks() {
     Sleep 150
     if app.rules.panel.browser.Document.getElementById('navigation').scrollTop < 80
         throw Error('Выбор раздела сбросил прокрутку навигации')
+    app.rules.query.Value := '5.10'
+    DllCall('SetFocus', 'ptr', app.rules.query.Hwnd)
+    SendMessage 0xB1, 2, 2, app.rules.query
+    app.rules.Search()
+    Sleep 150
+    if DllCall('GetFocus', 'ptr') != app.rules.query.Hwnd
+        throw Error('Поиск потерял фокус после перерисовки')
+    startCaret := Buffer(4), endCaret := Buffer(4)
+    SendMessage 0xB0, startCaret.Ptr, endCaret.Ptr, app.rules.query
+    if NumGet(startCaret, 0, 'uint') != 2 || NumGet(endCaret, 0, 'uint') != 2
+        throw Error('Поиск переместил курсор после перерисовки')
+    app.ToggleTriggerScope()
+    if IniRead(app.ini, 'Input', 'TriggersEverywhere') != '1'
+        throw Error('Не сохранена область триггеров')
+    app.ToggleTriggerScope()
+    app.clicker.ToggleScope()
+    if !app.clicker.Allowed() || IniRead(app.ini, 'Clicker', 'Everywhere') != '1'
+        throw Error('Кликер не включился для всех приложений')
+    app.clicker.ToggleScope()
+    app.updater.ToggleAutomatic()
+    if IniRead(app.appIni, 'Updates', 'Automatic') != '0'
+        throw Error('Автоматическое обновление не отключено')
+    app.updater.ToggleAutomatic()
     headings := RuleReader.Format('1. Общее положение`n1.1 Текст пункта | WARN.`n2. Правила для государственных организаций')
     if !InStr(headings, '<h2 class="section-heading">1. Общее положение</h2>') || !InStr(headings, '<h2 class="section-heading">2. Правила для государственных организаций</h2>') || InStr(headings, '<h2 class="section-heading">1.1')
         throw Error('Заголовки разделов не выделены отдельно от пунктов')
@@ -1352,9 +1386,9 @@ RunChecks() {
     DirCreate app.updater.folder
     FileAppend 'Описание обновления', app.updater.folder '\notes.txt', 'UTF-8'
     IniWrite 'ready', app.updater.folder '\state.ini', 'State', 'Result'
-    IniWrite 'v0.16.0', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v1.16.0', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
-    if app.updater.tag != 'v0.16.0' || !app.updater.downloadButton.Enabled || app.updater.notes.Value != 'Описание обновления'
+    if app.updater.tag != 'v1.16.0' || !app.updater.downloadButton.Enabled || app.updater.notes.Value != 'Описание обновления'
         throw Error('Не показана доступная новая версия')
     if !app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Не показано уведомление об обновлении')
@@ -1364,7 +1398,7 @@ RunChecks() {
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v0.15.1', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v1.15.1', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')
@@ -1579,7 +1613,10 @@ CheckClickText(app, page, label) {
 }
 if A_Args.Length && A_Args[1] = '--check'
     RunChecks()
-rootBinder := Binder()
+Theme.Configure(Resources.AppDir '\data\app.ini')
+launchScreen := StartupScreen('Запускаю биндер', 'Загружаю профиль и настройки')
+try rootBinder := Binder()
+finally launchScreen.Close()
 if A_Args.Length && A_Args[1] = '--rules'
     rootBinder.rules.Open()
 if A_Args.Length && A_Args[1] = '--profile-ui' {

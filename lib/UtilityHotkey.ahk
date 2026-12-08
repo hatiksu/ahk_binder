@@ -34,10 +34,10 @@ class UtilityHotkey {
         }
         section := owner is Clicker ? 'Clicker' : 'MassPunishments'
         IniWrite key, owner.app.ini, section, 'Key'
-        owner.status.Text := key = '' ? 'Клавиша убрана.' : (owner is Clicker ? 'Клавиша сохранена. Работает только в игре.' : 'Клавиша сохранена. Нажатие в игре запускает и останавливает.')
+        owner.status.Text := key = '' ? 'Клавиша убрана.' : (owner is Clicker ? 'Клавиша сохранена. ' (owner.everywhere ? 'Работает во всех приложениях.' : 'Работает только в игре.') : 'Клавиша сохранена. Нажатие в игре запускает и останавливает.')
     }
     static Register(owner) {
-        HotIf owner.app.context
+        HotIf owner is Clicker ? owner.keyContext : owner.app.context
         try {
             if owner.HasOwnProp('registeredKey') && owner.registeredKey != ''
                 Hotkey owner.registeredKey, 'Off'

@@ -7,6 +7,8 @@ class Updater {
         this.timer := this.Poll.Bind(this)
         this.periodic := this.Check.Bind(this, false)
         this.notified := ''
+        this.autoEnabled := IniRead(app.appIni, 'Updates', 'Automatic', '1') = '1'
+        this.isRollback := false
     }
     static Compare(left, right) {
         if !RegExMatch(left, '^\d+\.\d+\.\d+$') || !RegExMatch(right, '^\d+\.\d+\.\d+$')
@@ -23,6 +25,8 @@ class Updater {
         app.pages[page] := []
         app.Card(page, 272, 102, 884, 611)
         app.Button(page, 298, 124, 180, '← На главную', (*) => app.ShowPage('Основное'))
+        this.autoButton := app.Button(page, 494, 124, 290, 'Автообновление: ' (this.autoEnabled ? 'вкл.' : 'выкл.'), this.ToggleAutomatic.Bind(this))
+        app.Button(page, 800, 124, 322, 'Предыдущая версия', this.Rollback.Bind(this))
         app.Card(page, 298, 180, 394, 94, '19191B')
         app.Card(page, 714, 180, 408, 94, '19191B')
         app.Label(page, 318, 193, 354, 'Установленная версия', 9, 'A9A9B3')
@@ -45,11 +49,12 @@ class Updater {
             message := FileRead(marker, 'UTF-8')
             FileDelete marker
             this.status.Text := message
-            if InStr(message, 'Не удалось')
-                return
+            if !InStr(message, 'Не удалось')
+                this.Completed()
+            return
         }
         if !DirExist(Resources.AppDir '\.git') && !FileExist(Resources.AppDir '\.git')
-            this.Check(true)
+            this.Check(this.autoEnabled)
     }
     Open(*) {
         this.app.ShowPage('Обновления')
@@ -60,6 +65,7 @@ class Updater {
         if this.busy
             return
         this.automatic := automatic = true
+        this.isRollback := false
         this.tag := ''
         this.downloadButton.Enabled := false
         this.status.Text := 'Проверяю обновления...'
@@ -70,6 +76,8 @@ class Updater {
             return
         this.destination := this.folder '\package.ahk'
         this.status.Text := 'Скачиваю обновление...'
+        if !this.HasOwnProp('progressScreen')
+            this.progressScreen := StartupScreen('Загружаю обновление', 'После установки биндер перезапустится')
         this.Work('Download')
     }
     Work(mode) {
@@ -99,6 +107,10 @@ class Updater {
         this.checkButton.Enabled := true
         this.downloadButton.Enabled := this.tag != ''
         this.status.Text := message
+        if this.HasOwnProp('progressScreen') {
+            this.progressScreen.Close()
+            this.DeleteProp('progressScreen')
+        }
     }
     Install() {
         if DirExist(Resources.AppDir '\.git') || FileExist(Resources.AppDir '\.git') {
@@ -113,11 +125,51 @@ class Updater {
             this.app.PersistPreferences()
             helper := this.folder '\InstallUpdate.ps1'
             FileCopy Resources.Get('lib\InstallUpdate.ps1'), helper, true
+            FileCopy Resources.Get('lib\UpdateScreen.ahk'), this.folder '\UpdateScreen.ahk', true
+            IniWrite this.app.version, this.app.appIni, 'Updates', 'PreviousVersion'
             command := '"' A_WinDir '\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' helper '" -Folder "' this.folder '" -Root "' Resources.AppDir '" -Tag ' this.tag ' -Ahk "' A_AhkPath '" -ScriptPath "' A_ScriptFullPath '" -Package Single -ParentPID ' DllCall('GetCurrentProcessId', 'uint')
+            if this.isRollback
+                command .= ' -Rollback'
             Run command, , 'Hide'
+            WinWait 'Установка Binder by Hatiksu', , 3
             ExitApp
         } catch as err
             this.Finish('Не удалось установить обновление: ' err.Message)
+    }
+    ToggleAutomatic(*) {
+        this.autoEnabled := !this.autoEnabled
+        if !this.autoEnabled
+            this.automatic := false
+        IniWrite this.autoEnabled ? 1 : 0, this.app.appIni, 'Updates', 'Automatic'
+        this.autoButton.Text := 'Автообновление: ' (this.autoEnabled ? 'вкл.' : 'выкл.')
+    }
+    Rollback(*) {
+        if this.busy
+            return
+        choices := []
+        for entry in this.app.history
+            if Updater.Compare(entry.version, this.app.version) < 0 && Updater.Compare(entry.version, '0.13.0') >= 0
+                choices.Push(entry.version)
+        selected := DarkDialog.Choice('Версия для установки', choices)
+        if selected = ''
+            return
+        this.tag := 'v' selected
+        this.folder := A_Temp '\Binder-rollback-' A_TickCount
+        DirCreate this.folder
+        this.isRollback := true
+        this.autoEnabled := false
+        IniWrite 0, this.app.appIni, 'Updates', 'Automatic'
+        this.autoButton.Text := 'Автообновление: выкл.'
+        this.Download()
+    }
+    Completed(*) {
+        g := DarkDialog.Window('Обновлено до ' this.app.version, 700)
+        viewer := ReleaseNotes(g, 'x24 y78 w652 h280')
+        path := this.app.rootDir '\update-notes.txt'
+        viewer.Value := FileExist(path) ? FileRead(path, 'UTF-8') : this.app.history[1].lines.Length ? this.app.Join(this.app.history[1].lines) : 'Обновление установлено.'
+        this.completedNotes := viewer
+        Theme.Button(g, 'x24 y382 w220 h40', 'Продолжить', '765DFF').OnEvent('Click', (*) => g.Destroy())
+        g.Show((A_Args.Length && A_Args[1] = '--check' ? 'Hide ' : '') 'w700 h446')
     }
     Notify() {
         if this.tag = '' || this.notified = this.tag
@@ -127,19 +179,33 @@ class Updater {
         g := Gui('+AlwaysOnTop -Caption +ToolWindow +Border', 'Обновление Binder by Hatiksu')
         this.banner := g
         Theme.Window(g)
-        Theme.Font(g, 's13 w700')
-        Theme.Add(g, 'Text', 'x22 y20 w388 h28 BackgroundTrans', 'Доступно обновление')
-        Theme.Font(g, 's11 w400')
-        Theme.Add(g, 'Text', 'x22 y60 w388 h28 BackgroundTrans', this.app.version ' → ' SubStr(this.tag, 2))
-        Theme.Button(g, 'x22 y108 w190 h38', 'Обновить', '765DFF').OnEvent('Click', this.AcceptNotice.Bind(this, this.tag))
-        Theme.Button(g, 'x226 y108 w184 h38', 'Позже').OnEvent('Click', this.CloseNotice.Bind(this))
+        Theme.Font(g, 's18 w700')
+        Theme.Add(g, 'Text', 'x24 y22 w512 h34 BackgroundTrans', 'Новая версия готова')
+        Theme.Font(g, 's10 w400')
+        Theme.Add(g, 'Text', 'x24 y66 w512 h28 BackgroundTrans', 'Можно обновить сейчас или продолжить работу.')
+        Theme.Panel(g, 'x24 y108 w244 h82', '222224')
+        Theme.Panel(g, 'x284 y108 w252 h82', '222224')
+        Theme.Add(g, 'Text', 'x40 y120 w212 h20 BackgroundTrans', 'Сейчас установлена')
+        Theme.Add(g, 'Text', 'x300 y120 w220 h20 BackgroundTrans', 'Доступна')
+        Theme.Font(g, 's20 w700')
+        Theme.Add(g, 'Text', 'x40 y146 w212 h34 BackgroundTrans', this.app.version)
+        Theme.Add(g, 'Text', 'x300 y146 w220 h34 BackgroundTrans cB49FFF', SubStr(this.tag, 2))
+        this.noticeNotes := ReleaseNotes(g, 'x24 y208 w512 h160')
+        this.noticeNotes.Value := this.notes.Value
+        this.noticeUpdate := Theme.Button(g, 'x24 y392 w244 h40', 'Обновить', '765DFF')
+        this.noticeUpdate.OnEvent('Click', this.AcceptNotice.Bind(this, this.tag))
+        Theme.Button(g, 'x284 y392 w252 h40', 'Позже').OnEvent('Click', this.CloseNotice.Bind(this))
+        Theme.Restack()
         g.OnEvent('Close', this.CloseNotice.Bind(this))
         g.OnEvent('Escape', this.CloseNotice.Bind(this))
-        MonitorGetWorkArea , &left := 0, &top := 0, &right := A_ScreenWidth, &bottom := A_ScreenHeight
-        g.Show('NoActivate w432 h168 x' (right - 452) ' y' (bottom - 188) (A_Args.Length && A_Args[1] = '--check' ? ' Hide' : ''))
+        this.noticeFrame := AppViewport(g, 560, 456)
+        this.noticeFrame.Show(0, true)
+        if !(A_Args.Length && A_Args[1] = '--check')
+            g.Show('NoActivate')
     }
     CloseNotice(*) {
         if this.HasOwnProp('banner') {
+            this.noticeFrame.Dispose()
             this.banner.Destroy()
             this.DeleteProp('banner')
         }

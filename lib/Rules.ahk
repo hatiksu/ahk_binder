@@ -12,7 +12,7 @@ class Rules {
         this.busy := false
         this.selected := 1
         this.pollCallback := this.Poll.Bind(this)
-        this.queryCallback := this.Search.Bind(this)
+        this.queryCallback := this.SearchWhenActive.Bind(this)
         this.syncCallback := this.Sync.Bind(this)
         this.Load()
         OnExit(this.Shutdown.Bind(this))
@@ -41,7 +41,12 @@ class Rules {
         SetTimer this.syncCallback, 900000
         this.Sync()
     }
+    SearchWhenActive(*) {
+        if DllCall('GetForegroundWindow', 'ptr') = this.app.window.Hwnd
+            this.Search()
+    }
     Open(*) {
+        this.Search()
         this.app.ShowPage('Правила')
     }
     Load() {
@@ -191,7 +196,8 @@ class Rules {
             this.Shutdown()
             if IniRead(path, 'State', 'Updated', '0') != '0' {
                 this.Load()
-                this.Search()
+                if DllCall('GetForegroundWindow', 'ptr') = this.app.window.Hwnd && this.app.currentPage = 'Правила'
+                    this.Search()
             }
             this.status.Text := 'Обновлено разделов: ' IniRead(path, 'State', 'Updated', '0') '. Ошибок загрузки: ' errors '. Проверка каждые 15 минут.'
         }

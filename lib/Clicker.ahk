@@ -2,6 +2,8 @@ class Clicker {
     __New(app) {
         this.app := app
         this.mode := IniRead(app.ini, 'Clicker', 'Mode', 'toggle') = 'hold' ? 'hold' : 'toggle'
+        this.everywhere := IniRead(app.ini, 'Clicker', 'Everywhere', '0') = '1'
+        this.keyContext := this.Allowed.Bind(this)
         this.running := false
         this.key := IniRead(app.ini, 'Clicker', 'Key', '')
         this.button := IniRead(app.ini, 'Clicker', 'Button', 'Left') = 'Right' ? 'Right' : 'Left'
@@ -27,6 +29,15 @@ class Clicker {
         this.Choose(this.button)
         this.ChooseMode(this.mode)
         this.Register()
+    }
+    Allowed(*) {
+        return this.everywhere || this.app.context()
+    }
+    ToggleScope(*) {
+        this.Stop()
+        this.everywhere := !this.everywhere
+        IniWrite this.everywhere ? 1 : 0, this.app.ini, 'Clicker', 'Everywhere'
+        this.scopeButton.Text := 'Кликер: ' (this.everywhere ? 'во всех приложениях' : 'только в игре')
     }
     ChooseMode(mode, *) {
         if this.running
@@ -93,7 +104,7 @@ class Clicker {
             this.status.Text := err.Message
             return
         }
-        if !this.app.context() {
+        if !this.Allowed() {
             this.status.Text := 'Кликер доступен только в игре.'
             return
         }
@@ -115,11 +126,11 @@ class Clicker {
         this.status.Text := 'Кликер остановлен'
     }
     Watch() {
-        if this.running && !this.app.context()
+        if this.running && !this.Allowed()
             this.Stop()
     }
     Tick() {
-        if !this.app.context() {
+        if !this.Allowed() {
             this.Stop()
             return
         }

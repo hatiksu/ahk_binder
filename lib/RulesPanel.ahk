@@ -37,6 +37,12 @@ class RulesPanel {
     }
     Render() {
         r := this.rules
+        focus := DllCall('GetFocus', 'ptr')
+        foreground := DllCall('GetForegroundWindow', 'ptr')
+        queryText := r.query.Value
+        caretStart := Buffer(4), caretEnd := Buffer(4)
+        if focus = r.query.Hwnd
+            SendMessage 0xB0, caretStart.Ptr, caretEnd.Ptr, r.query
         this.navOffset := 0
         if this.HasOwnProp('lastQuery') && this.lastQuery = r.query.Value
             try this.navOffset := this.browser.Document.getElementById('navigation').scrollTop
@@ -86,6 +92,12 @@ class RulesPanel {
         document.open()
         document.write(html)
         document.close()
+        currentFocus := DllCall('GetFocus', 'ptr')
+        if focus = r.query.Hwnd && foreground = DllCall('GetForegroundWindow', 'ptr') && (currentFocus = focus || DllCall('IsChild', 'ptr', this.host.Hwnd, 'ptr', currentFocus) || !currentFocus) {
+            DllCall('SetFocus', 'ptr', focus)
+            if r.query.Value = queryText
+                SendMessage 0xB1, NumGet(caretStart, 0, 'uint'), NumGet(caretEnd, 0, 'uint'), r.query
+        }
         this.target := target
         SetTimer this.Scroll.Bind(this), -100
     }

@@ -13,7 +13,7 @@ def resource_class(version):
     paths += sorted((ROOT / 'rules').glob('*'))
     paths += sorted((ROOT / 'configs').glob('*.txt'))
     paths += sorted((ROOT / 'assets').glob('*'))
-    paths += [ROOT / 'lib' / name for name in ['ReportWorker.ahk', 'ReportDetector.ahk', 'UpdateWorker.ps1', 'InstallUpdate.ps1', 'RulesWorker.ps1', 'ForumParser.cs']]
+    paths += [ROOT / 'lib' / name for name in ['UpdateScreen.ahk', 'ReportWorker.ahk', 'ReportDetector.ahk', 'UpdateWorker.ps1', 'InstallUpdate.ps1', 'RulesWorker.ps1', 'ForumParser.cs']]
     paths += sorted((ROOT / 'lib' / 'vendor').glob('*'))
     data = [(p.relative_to(ROOT).as_posix(), p.read_bytes()) for p in paths if p.is_file()]
     fingerprint = hashlib.sha256(b''.join(path.encode() + content for path, content in data)).hexdigest()[:12]

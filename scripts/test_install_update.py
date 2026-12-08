@@ -98,6 +98,18 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(renamed.read_text(encoding='utf-8'), source)
         self.assertFalse(self.main.exists())
 
+    def test_explicit_rollback_disables_old_startup_install(self):
+        source = NEW + 'class Resources {\nstatic standalone := true\n}\nthis.Check(true)\n'
+        archive = self.folder / 'package.ahk'
+        archive.write_text(source, encoding='utf-8')
+        self.checksum(archive)
+        result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(HELPER), '-Folder', str(self.folder), '-Root', str(self.app), '-ScriptPath', str(self.main), '-Tag', TAG, '-Ahk', 'unused', '-Package', 'Single', '-Rollback', '-NoRestart'], capture_output=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        installed = self.main.read_text(encoding='utf-8-sig')
+        self.assertIn('this.Check(false)', installed)
+        self.assertNotIn('this.Check(true)', installed)
+        self.assertEqual((self.app / 'data/profile.txt').read_text(encoding='utf-8'), 'личные данные')
+
 
 if __name__ == '__main__':
     unittest.main()

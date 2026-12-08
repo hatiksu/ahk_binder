@@ -6,6 +6,7 @@
     [int]$ParentPID,
     [string]$ScriptPath,
     [ValidateSet('Zip','Single')][string]$Package = 'Zip',
+    [switch]$Rollback,
     [switch]$NoRestart
 )
 $ErrorActionPreference = 'Stop'
@@ -15,6 +16,9 @@ $main = if ($ScriptPath) { [IO.Path]::GetFullPath($ScriptPath) } else { Join-Pat
 $changed = @()
 $backup = $null
 try {
+    if (!$NoRestart -and (Test-Path -LiteralPath (Join-Path $Folder 'UpdateScreen.ahk'))) {
+        Start-Process -FilePath $Ahk -ArgumentList @('/ErrorStdOut',('"'+(Join-Path $Folder 'UpdateScreen.ahk')+'"'),[string]$PID) -WindowStyle Hidden | Out-Null
+    }
     if ($Tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Некорректная версия.' }
     $rootPath = [IO.Path]::GetFullPath($Root).TrimEnd('\') + '\'
     if ([IO.Path]::GetDirectoryName($main) -ine $Root.TrimEnd('\')) { throw 'Скрипт находится вне папки биндера.' }
@@ -87,6 +91,13 @@ try {
         $changed += @{Path=$relative; Existed=$exists}
         Copy-Item -LiteralPath (Join-Path $stage $relative) -Destination $destination -Force
     }
+    if ($Rollback) {
+        $installed = [IO.File]::ReadAllText($main)
+        $installed = $installed.Replace('this.Check(true)', 'this.Check(false)')
+        [IO.File]::WriteAllText($main, $installed, [Text.UTF8Encoding]::new($true))
+    }
+    $notes = Join-Path $Folder 'notes.txt'
+    if (Test-Path -LiteralPath $notes) { Copy-Item -LiteralPath $notes -Destination (Join-Path $rootPath 'data/update-notes.txt') -Force }
     [IO.File]::WriteAllText((Join-Path $rootPath 'data/update-result.txt'), 'Обновлено до ' + $Tag, [Text.UTF8Encoding]::new($false))
 } catch {
     $failure = $_.Exception.Message

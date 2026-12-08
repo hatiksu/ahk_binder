@@ -14,10 +14,14 @@ class ReleaseNotes {
             deadline := A_TickCount + 2000
             while this.browser.ReadyState != 4 && A_TickCount < deadline
                 Sleep 10
+            focus := DllCall('GetFocus', 'ptr')
+            foreground := DllCall('GetForegroundWindow', 'ptr')
             document := this.browser.Document
             document.open()
             document.write(ReleaseNotes.Html(value))
             document.close()
+            if focus && DllCall('IsWindow', 'ptr', focus) && foreground = DllCall('GetForegroundWindow', 'ptr') && DllCall('IsChild', 'ptr', this.host.Hwnd, 'ptr', DllCall('GetFocus', 'ptr'))
+                DllCall('SetFocus', 'ptr', focus)
         }
     }
     static Inline(text) {

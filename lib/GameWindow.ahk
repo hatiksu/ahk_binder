@@ -10,8 +10,19 @@ class GameWindow {
         return className = 'grcWindow' && RegExMatch(title, 'i)(Grand Theft Auto V\b|GTA ?(?:V|5)\b|RAGE Multiplayer|Majestic)') && !RegExMatch(title, 'i)launcher')
     }
     Active() {
-        if !this.hwnd || DllCall('GetForegroundWindow', 'ptr') != this.hwnd
+        active := DllCall('GetForegroundWindow', 'ptr')
+        if !active
             return false
+        if active != this.hwnd {
+            try {
+                title := WinGetTitle(active), className := WinGetClass(active)
+                matches := this.mode = 'auto' ? GameWindow.Matches(title, className) : title = this.title && className = this.className
+                if !matches || WinGetPID(active) = DllCall('GetCurrentProcessId', 'uint')
+                    return false
+                this.hwnd := active, this.pid := WinGetPID(active)
+            } catch
+                return false
+        }
         DllCall('GetWindowThreadProcessId', 'ptr', this.hwnd, 'uint*', &ownerPID := 0)
         return ownerPID = this.pid
     }
