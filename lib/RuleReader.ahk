@@ -27,31 +27,56 @@ class RuleReader {
     }
     static IsHeading(line) {
         line := Trim(line)
-        if StrLen(line) > 180 || line = '' || RegExMatch(line, '[|:;,.]$') || InStr(line, '|')
+        if SubStr(line, 1, 3) = '## '
+            return true
+        if StrLen(line) > 180 || line = '' || InStr(line, '|') || RegExMatch(line, '^[-*•]\s')
             return false
         if RegExMatch(line, '^\d+\.[ \t]+\S')
-            return true
-        if StrLen(line) > 130 || RegExMatch(line, '[|:;,.!?@=]') || !RegExMatch(line, '^[A-ZА-ЯЁ]')
+            return !RegExMatch(line, ':$')
+        if RegExMatch(line, '^(Исключение|Примечание|Пояснение|Пример):')
             return false
-        if StrSplit(RegExReplace(line, '\s+', ' '), ' ').Length > 14 || RegExMatch(line, '\s[-/]\s*\d')
+        if StrLen(line) > 130 || RegExMatch(line, '[;,.!?@=]') || RegExMatch(line, '\s[-/]\s*\d')
             return false
-        return true
+        return RegExMatch(line, 'i)^(Введение$|Обще[еий] |Общие |Основные |Правила |Положение |Порядок |Методы |Захват |Судебная власть$|Green zone$|Red zone$|Government$|United States Secret Service$|FIB$|LSPD / LSCSD$|SA National Guard$|Weazel News$|Приложени[ея]|Территори[ия] |Военное положение$|Границы |Обязанности |Дипломатические )') != 0
+    }
+    static InlineRule(line) {
+        line := this.Escape(line)
+        line := RegExReplace(line, 'i)\|[^\r\n]*?(?=\s(?:Исключение|Примечание|Пояснение|Пример):|$)', '<span class="penalty">$0</span>')
+        line := RegExReplace(line, 'i)^(Исключение|Примечание|Пояснение|Пример):[ \t]*', '<span class="label">$1:</span> ')
+        return RegExReplace(line, 'i)[ \t]+(Исключение|Примечание|Пояснение|Пример):[ \t]*', '<br><span class="label">$1:</span> ')
     }
     static Format(text) {
-        output := ''
+        output := '', listing := false, infer := false
         for line in StrSplit(StrReplace(text, '`r'), '`n') {
-            if Trim(line) = ''
+            line := Trim(line)
+            if line = ''
                 continue
-            if this.IsHeading(line) {
-                output .= '<h2 class="section-heading">' this.Escape(Trim(line)) '</h2>'
+            heading := this.IsHeading(line)
+            note := RegExMatch(line, '^(Исключение|Примечание|Пояснение|Пример):')
+            bullet := RegExMatch(line, '^[-*•]\s+(.+)$', &item)
+            if listing && note {
+                output .= '<br>' this.InlineRule(line)
                 continue
             }
-            line := this.Escape(line)
-            line := RegExReplace(line, 'i)\|[^\r\n]*?(?=\s(?:Исключение|Примечание|Пояснение|Пример):|$)', '<span class="penalty">$0</span>')
-            line := RegExReplace(line, 'i)^(Исключение|Примечание|Пояснение|Пример):[ \t]*', '<span class="label">$1:</span> ')
-            line := RegExReplace(line, 'i)[ \t]+(Исключение|Примечание|Пояснение|Пример):[ \t]*', '<br><span class="label">$1:</span> ')
-            output .= line '<br>'
+            if heading {
+                if listing
+                    output .= '</li></ul>'
+                listing := false, infer := false
+                output .= '<h2 class="section-heading">' this.Escape(RegExReplace(line, '^## ')) '</h2>'
+            } else if bullet || infer && !note {
+                output .= listing ? '</li><li>' : '<ul class="rule-list"><li>'
+                output .= this.InlineRule(bullet ? item[1] : line)
+                listing := true
+            } else {
+                if listing
+                    output .= '</li></ul>'
+                listing := false
+                output .= this.InlineRule(line) '<br>'
+                infer := !note && RegExMatch(line, ':$')
+            }
         }
+        if listing
+            output .= '</li></ul>'
         return output
     }
     static Html(topic, query, source) {

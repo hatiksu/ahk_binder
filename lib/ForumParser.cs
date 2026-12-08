@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 public static class ForumParser {
     public static string Clean(string text) {
         text = WebUtility.HtmlDecode(text).Replace('\u00a0', ' ').Replace('\u202f', ' ').Replace('\u2009', ' ').Replace('\u2014', '-').Replace('\u2013', '-');
+        text = Regex.Replace(text, @"(?m)^-[ \t]*(?:\r?\n[ \t]*)+", "- ");
         text = Regex.Replace(text, "[ \\t]+", " ");
         text = Regex.Replace(text, " *\\r?\\n *", "\n");
         return Regex.Replace(text, "\\n{3,}", "\n\n").Trim();
@@ -71,7 +72,9 @@ public static class ForumParser {
     public static string ParseMirror(string html) {
         var result = new StringBuilder();
         foreach (Match section in Regex.Matches(html, @"<section\b[^>]*id=""rule-[^""]+""[^>]*>(.*?)</section>", RegexOptions.Singleline | RegexOptions.IgnoreCase)) {
-            string value = Regex.Replace(section.Groups[1].Value, @"</?(?:p|div|b|li|br|h[1-6])\b[^>]*>", "\n", RegexOptions.IgnoreCase);
+            string markup = Regex.Replace(section.Groups[1].Value, @"<li\b[^>]*>", "\n- ", RegexOptions.IgnoreCase);
+            markup = Regex.Replace(markup, @"<h[1-6]\b[^>]*>(?!\s*\d+(?:\.\d+)+(?:\s|[<.:]|$))", "\n## ", RegexOptions.IgnoreCase);
+            string value = Regex.Replace(markup, @"</?(?:p|div|li|br|h[1-6])\b[^>]*>", "\n", RegexOptions.IgnoreCase);
             value = Regex.Replace(value, "<[^>]+>", "");
             result.Append(Clean(value)).Append("\n\n");
         }

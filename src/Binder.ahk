@@ -53,7 +53,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '1.15.1'
+        this.version := '1.15.2'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -1285,6 +1285,20 @@ RunChecks() {
     if IniRead(app.appIni, 'Updates', 'Automatic') != '0'
         throw Error('Автоматическое обновление не отключено')
     app.updater.ToggleAutomatic()
+    for ruleBlock in Rules.Blocks(FileRead(Resources.Get('rules\8036.txt'), 'UTF-8')) {
+        if ruleBlock.number = '2.7' {
+            actualList := RuleReader.Format(ruleBlock.text)
+            if !InStr(actualList, '<li>Оплата налогов</li>') || !InStr(actualList, '<li>Оплата заказов</li>') || !InStr(actualList, '<li>АФК</li>')
+                throw Error('Список из пункта 2.7 не восстановлен')
+        }
+    }
+    listHtml := RuleReader.Format('Положение об игровом имуществе:`nИгровой активностью не считается:`nОплата налогов`nОплата заказов`nАФК`nМинимальная активность в месяц - 30 часов.`nИсключение: решение ГА.')
+    if !InStr(listHtml, '<ul class="rule-list">') || !InStr(listHtml, '<li>Оплата налогов</li>') || InStr(listHtml, 'section-heading">Оплата') || InStr(listHtml, 'section-heading">АФК')
+        throw Error('Элементы списка превращены в заголовки')
+    if !InStr(listHtml, 'section-heading">Положение об игровом имуществе:') || !InStr(listHtml, 'class="label"')
+        throw Error('Потеряны заголовок или пояснение списка')
+    if InStr(ReleaseNotes.Html('Изменения`n`n[Поддержка в Discord](https://discord.gg/HhEAgE3XGZ).'), 'Поддержка в Discord')
+        throw Error('В описании обновления осталась подпись поддержки')
     headings := RuleReader.Format('1. Общее положение`n1.1 Текст пункта | WARN.`n2. Правила для государственных организаций')
     if !InStr(headings, '<h2 class="section-heading">1. Общее положение</h2>') || !InStr(headings, '<h2 class="section-heading">2. Правила для государственных организаций</h2>') || InStr(headings, '<h2 class="section-heading">1.1')
         throw Error('Заголовки разделов не выделены отдельно от пунктов')
@@ -1398,7 +1412,7 @@ RunChecks() {
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v1.15.1', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v1.15.2', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')

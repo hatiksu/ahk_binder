@@ -21,3 +21,10 @@ $before=[IO.File]::ReadAllText((Join-Path $folder '8036.txt'))
 & (Join-Path $Root 'lib/RulesWorker.ps1') -Catalog (Join-Path $Root 'rules/catalog.json') -Cache $folder -Parser (Join-Path $Root 'lib/ForumParser.cs') -ImportFile $input -TopicID '8036'
 if([IO.File]::ReadAllText((Join-Path $folder '8036.txt')) -cne $before){throw 'Ошибка запроса повредила кэш'}
 'OK: сообщения, примечания, ссылки, пагинация, отказ защиты и сохранение кэша'
+
+$mirror='<section id="rule-test"><h3>Положение об игровом имуществе:</h3><h4>2.7</h4><p>Игровой активностью не считается:</p><ul><li><b>Оплата налогов</b></li><li><p>Оплата заказов</p></li><li>АФК</li></ul><p>Длинный текст для проверки достаточной длины сохранённой копии правил и сохранения структуры списка.</p></section>'
+$parsed=[ForumParser]::ParseMirror($mirror)
+foreach($required in @('## Положение об игровом имуществе:','- Оплата налогов','- Оплата заказов','- АФК')) {if(!$parsed.Contains($required)){throw ('Потеряна структура: '+$required)}}
+'OK: маркеры списков, вложенные абзацы и явные заголовки'
+
+if($parsed.Contains('## 2.7')){throw 'Номер пункта ошибочно превращён в заголовок'}
