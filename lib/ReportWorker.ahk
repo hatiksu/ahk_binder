@@ -76,7 +76,7 @@ while DllCall('WaitForSingleObject', 'ptr', parentHandle, 'uint', 0, 'uint') = 0
     state := ReportDetector.Parse(result)
     closed := detector.Observe(state.id, state.empty, state.button, started)
     if closed != ''
-        IniWrite FormatTime(, 'yyyyMMddHHmmss'), output, 'Closed', closed
+        IniWrite A_NowUTC, output, 'Closed', closed
     status := state.id != '' ? 'Автоподсчёт: обращение ' state.id : 'Автоподсчёт: ожидаю закрытия обращения'
     if !IsSet(lastStatus) || status != lastStatus {
         IniWrite status, output, 'State', 'Status'

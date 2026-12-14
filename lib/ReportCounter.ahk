@@ -12,12 +12,14 @@ class ReportCounter {
             }
         }
     }
-    static Accept(app, id, date) {
+    static Accept(app, id, date, utc := false) {
         previousCritical := A_IsCritical
         Critical 'On'
         try {
             if !RegExMatch(id, '^\d{6,12}$') || !RegExMatch(date, '^\d{14}$') || app.autoClosed.Has(id)
                 return false
+            if utc
+                date := app.ReportNow(date)
             IniWrite date, app.reportIni, 'AutoClosed', id
             app.autoClosed[id] := date
             day := SubStr(date, 1, 8)
@@ -92,7 +94,7 @@ class ReportCounter {
                 app.autoReportStatus.Text := text
             for line in StrSplit(IniRead(this.path, 'Closed', , ''), '`n', '`r') {
                 if RegExMatch(line, '^(\d{6,12})=(\d{14})$', &m)
-                    ReportCounter.Accept(app, m[1], m[2])
+                    ReportCounter.Accept(app, m[1], m[2], true)
             }
             this.lastStamp := stamp
         }

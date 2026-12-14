@@ -259,7 +259,7 @@ class BinderView extends BinderFeatures {
         page := 'Бинды клавиш'
         this.Card(page, 272, 102, 884, 611)
         this.bindEmptyPanel := this.Card(page, 298, 173, 832, 416, '1B1B1E')
-        this.bindList := this.Add(page, 'ListView', 'x298 y173 w832 h416 -Multi', ['Клавиши', 'Текст / действия'])
+        this.bindList := this.Add(page, 'ListView', 'x298 y173 w832 h416 -Multi', ['Клавиши', 'Текст / действия', 'Режим'])
         this.bindList.OnEvent('DoubleClick', (*) => this.EditBind())
         this.bindEmptyIcon := Theme.Icon(this.window, 'x685 y280 w60 h55', 'keyboard', '9B86FF', '1B1B1E')
         this.pages[page].Push(this.bindEmptyIcon)
@@ -289,6 +289,7 @@ class BinderView extends BinderFeatures {
         this.restartButton := this.Button(page, 718, 488, 412, '↻ Перезапустить биндер', this.Restart.Bind(this))
         this.triggerScope := this.Button(page, 298, 614, 404, 'Триггеры: ' (this.triggersEverywhere ? 'во всех приложениях' : 'только в игре'), this.ToggleTriggerScope.Bind(this))
         this.clicker.scopeButton := this.Button(page, 718, 614, 412, 'Кликер: ' (this.clicker.everywhere ? 'во всех приложениях' : 'только в игре'), this.clicker.ToggleScope.Bind(this.clicker))
+        this.Button(page, 718, 550, 412, 'Быстрые ссылки', this.QuickLinks.Bind(this))
         this.Button(page, 298, 550, 404, 'Оформление', (*) => this.ShowPage('Оформление'))
     }
 
@@ -352,7 +353,8 @@ class BinderView extends BinderFeatures {
         this.Button(page, 570, 373, 180, 'Сохранить', this.SaveNorm.Bind(this), false, 36)
         this.reportPlus := this.Button(page, 778, 373, 168, '+1 репорт', this.AdjustReports.Bind(this, 1), false, 36)
         this.reportMinus := this.Button(page, 962, 373, 168, '-1 репорт', this.AdjustReports.Bind(this, -1), false, 36)
-        this.Label(page, 298, 438, 800, 'История за последние 14 дней', 11, , 600)
+        this.Button(page, 850, 423, 280, 'Время сброса счётчика', this.ReportClock.Bind(this), false, 32)
+        this.Label(page, 298, 438, 540, 'История за последние 14 дней', 11, , 600)
         this.historyTiles := []
         loop 14 {
             index := A_Index - 1
@@ -505,12 +507,12 @@ class BinderView extends BinderFeatures {
             }
             bindings := ''
             for item in this.binds
-                bindings .= item.key '`t' item.text '`n'
+                bindings .= item.key '`t' item.text '`t' (item.HasOwnProp('mode') ? item.mode : 'chat') '`n'
             if !this.HasOwnProp('bindSignature') || bindings != this.bindSignature {
                 this.bindList.Delete()
                 for item in this.binds
-                    this.bindList.Add(, KeyLabel(item.key), item.text)
-                this.Columns(this.bindList, [220, 592])
+                    this.bindList.Add(, KeyLabel(item.key), item.text, item.HasOwnProp('mode') && item.mode = 'insert' ? 'Вставка' : 'Открыть чат')
+                this.Columns(this.bindList, [180, 470, 162])
                 this.bindSignature := bindings
             }
             this.count.Text := 'Показано: ' this.rows.Length ' из ' this.config.entries.Length ' • Набор: ' (this.gender = 'male' ? 'мужской' : 'женский') ' • Замечаний: ' this.config.problems.Length
@@ -581,7 +583,7 @@ class BinderView extends BinderFeatures {
         steps := [
             ['01 Профиль и персонаж', ['Выбери профиль в меню слева сверху. Каждый профиль хранит свои триггеры, бинды, оверлеи и статистику.', 'На главной выбери пол и заполни Discord-поля. Фракция и ESP настраиваются в «Командах при входе».']],
             ['02 Триггеры', ['Открой нужный чат, введи сокращение и нажми пробел. Например: .ку. Маркер {rep} отправит готовый ответ, а {enter}{rep} не отправит его дважды.', 'Кнопка «Проверить» открывает локальный чат без отправки сообщений наружу. В редакторах конфигов подстановка отключена, чтобы не мешать изменениям.']],
-            ['03 Бинды клавиш', ['Нажми «Добавить бинд», затем поле клавиш и введи сочетание. Esc отменяет запись, Backspace очищает поле.', 'Бинд открывает чат выбранной в настройках клавишей и вставляет шаблон. Добавь {enter} в конце, если сообщение нужно отправить сразу.']],
+            ['03 Бинды клавиш', ['Нажми «Добавить бинд», затем поле клавиш и введи сочетание. Esc отменяет запись, Backspace очищает поле.', 'Для готовой фразы выбери режим вставки: текст появится в открытом поле без отправки. Для команд можно выбрать открытие чата и действия шаблона.']],
             ['04 Нормы и репорты', ['В разделе «Репорты» отдельно укажи нормы для будней и выходных и нажми «Сохранить». Суббота и воскресенье считаются выходными.', 'Маркер {rep} отправляет готовое сообщение в активном чате. Счётчик автоматически увеличивается после подтверждённого закрытия обращения.']],
             ['05 Оверлеи', ['Включи счётчик или создай плашку с текстом и изображением. Поддерживаются {today}, {week}, {norm} и Discord-поля.', 'Нажми «Переместить», перетащи плашки и нажми «Готово». Оверлеи рассчитаны на оконный режим игры или режим без рамки.']],
             ['06 Настройки игры', ['Окно игры определяется автоматически. В настройках можно изменить клавишу открытия чата и задержку для биндов.', 'Фракция, тип /esp и Discord-поля сохраняются в профиле и восстанавливаются после перезапуска. ESP и фракция выбираются только в «Командах при входе».']],

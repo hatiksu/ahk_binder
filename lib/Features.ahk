@@ -36,7 +36,7 @@ class BinderFeatures {
             }
         }
         ReportCounter.Load(this)
-        this.lastDate := FormatTime(, 'yyyyMMdd')
+        this.lastDate := FormatTime(this.ReportNow(), 'yyyyMMdd')
         this.statsSignature := ''
         this.statsPaints := 0
         this.overlayBuilds := 0
@@ -67,12 +67,120 @@ class BinderFeatures {
                     choices.Push(A_LoopFileName)
             }
         }
+        choices.Push('Шаблон: Ивентер', 'Шаблон: Тестер', 'Шаблон: Пиарщик')
         choices.Push('+ Новый профиль')
         selected := DarkDialog.Choice('Профили', choices, this.profile)
+        if InStr(selected, 'Шаблон: ') = 1 {
+            this.CreateRoleProfile(SubStr(selected, 9))
+            return
+        }
         if selected = '+ Новый профиль'
             this.NewProfile()
         else if selected != ''
             this.SwitchProfile(selected)
+    }
+
+    UpgradeStandard() {
+        if IniRead(this.ini, 'Templates', 'Standard', '') = '1'
+            return
+        for gender in ['male', 'female'] {
+            path := this.dir '\' gender '.txt'
+            old := FileRead(path, 'UTF-8')
+            baseline := this.Parse(FileRead(Resources.Get('configs\' gender '.txt'), 'UTF-8'))
+            stock := Map(), custom := [], customKeys := Map()
+            stock.CaseSense := false
+            customKeys.CaseSense := false
+            for item in baseline.entries
+                stock[item.key] := item
+            parsed := this.Parse(old)
+            if parsed.entries.Length < 1000 || parsed.problems.Length > baseline.problems.Length
+                continue
+            for item in parsed.entries {
+                if !stock.Has(item.key) || !(stock[item.key].text == item.text) || !(stock[item.key].options == item.options) || !(stock[item.key].category == item.category) {
+                    custom.Push('; ' item.category '`n:' item.options ':' item.key '::' item.text)
+                    customKeys[item.key] := true
+                }
+            }
+            fresh := this.Parse(FileRead(Resources.Get('configs\standard-' gender '.txt'), 'UTF-8'))
+            output := ''
+            for item in fresh.entries
+                if !customKeys.Has(item.key)
+                    output .= '; ' item.category '`n:' item.options ':' item.key '::' item.text '`n'
+            for line in custom
+                output .= line '`n'
+            this.Write(path '.before-standard.txt', old)
+            this.Write(path, output)
+        }
+        IniWrite '1', this.ini, 'Templates', 'Standard'
+    }
+
+    CreateRoleProfile(role) {
+        if !InStr('|Ивентер|Тестер|Пиарщик|', '|' role '|')
+            return
+        target := this.rootDir '\profiles\' role
+        if !DirExist(target) {
+            DirCreate target
+            common := '; Ответы / Помощь`n:?:.помощь::Приветствую! Сейчас помогу.`n:?:.уточни::Расскажите, пожалуйста, что произошло и какая помощь нужна.`n'
+            texts := Map('Ивентер', '; Ивенты / Участие`n:?:.старт::Мероприятие скоро начнётся. Пожалуйста, дождитесь объявления старта.`n:?:.правилаивента::Перед началом ознакомьтесь с правилами мероприятия. Если есть вопросы, задайте их организатору.`n:?:.спасибоивент::Спасибо за участие! Будем рады видеть вас на следующих мероприятиях.`n',
+                'Тестер', '; Тестирование / Ошибки`n:?:.шаги::Опишите, пожалуйста, шаги для повторения ошибки и приложите видео. Спасибо за помощь!`n:?:.проверим::Спасибо за информацию! Проверим, удаётся ли повторить эту ситуацию.`n:?:.детали::Уточните, пожалуйста, сервер, время ошибки и что вы ожидали увидеть.`n',
+                'Пиарщик', '; Сообщество / Информация`n:?:.вики::Подробную информацию можно найти в официальной Wiki: https://wiki.majestic-rp.ru/ru`n:?:.новости::Новости проекта: https://t.me/majestic_gta5. Приятной игры!`n:?:.дспроект::Официальный Discord проекта: https://discord.gg/majestic`n')
+            for gender in ['male', 'female']
+                this.Write(target '\' gender '.txt', common texts[role])
+            answers := Map('Ивентер', 'Спасибо за участие! Ждём вас на следующих мероприятиях.', 'Тестер', 'Опишите, пожалуйста, шаги для повторения ошибки.', 'Пиарщик', 'Новости проекта: https://t.me/majestic_gta5')
+            this.Write(target '\binds.txt', '!4`tПриветствую! Сейчас помогу.`tinsert`n!5`t' answers[role] '`tinsert')
+        }
+        this.SwitchProfile(role)
+    }
+
+    QuickLinks(*) {
+        g := DarkDialog.Window('Быстрые ссылки', 700)
+        links := [['Majestic Wiki', 'https://wiki.majestic-rp.ru/ru'], ['Личный кабинет', 'https://id.majestic-rp.ru/?project=majestic'], ['Discord проекта', 'https://discord.gg/majestic'], ['Telegram проекта', 'https://t.me/majestic_gta5']]
+        for index, link in links {
+            y := 80 + (index - 1) * 90
+            Theme.Add(g, 'Text', 'x24 y' y ' w450 h24 BackgroundTrans', link[1])
+            Theme.Add(g, 'Text', 'x24 y' (y + 28) ' w450 h30 BackgroundTrans', link[2])
+            button := Theme.Button(g, 'x510 y' y ' w160 h38', 'Копировать')
+            button.OnEvent('Click', CopyLink.Bind(link[2], button))
+        }
+        g.Show('w700 h470')
+        CopyLink(url, button, *) {
+            A_Clipboard := url
+            button.Text := 'Скопировано'
+        }
+    }
+
+    ReportNow(utc := '') {
+        utc := utc = '' ? A_NowUTC : utc
+        offset := Integer(IniRead(this.ini, 'Reports', 'UTCOffset', '180'))
+        reset := Integer(IniRead(this.ini, 'Reports', 'ResetMinute', '0'))
+        return DateAdd(utc, offset - reset, 'Minutes')
+    }
+
+    ReportClock(*) {
+        zones := ['00:00 МСК']
+        loop 27
+            zones.Push('UTC' (A_Index - 13 >= 0 ? '+' : '') (A_Index - 13))
+        zone := DarkDialog.Choice('Часовой пояс сброса', zones, '00:00 МСК')
+        if zone = ''
+            return
+        offset := zone = '00:00 МСК' ? 180 : Integer(SubStr(zone, 4)) * 60
+        minute := 0
+        if zone != '00:00 МСК' {
+            result := DarkDialog.Prompt('Время сброса в выбранном часовом поясе: ЧЧ:ММ', 'Сброс счётчика', 'w450 h150', '00:00')
+            if result.Result != 'OK'
+                return
+            if !RegExMatch(result.Value, '^([01]\d|2[0-3]):([0-5]\d)$', &m) {
+                DarkDialog.Message 'Укажи время в формате ЧЧ:ММ.'
+                return
+            }
+            minute := Integer(m[1]) * 60 + Integer(m[2])
+        }
+        IniWrite offset, this.ini, 'Reports', 'UTCOffset'
+        IniWrite minute, this.ini, 'Reports', 'ResetMinute'
+        this.statsSignature := ''
+        this.UpdateStats()
+        this.UpdateOverlayText()
+        this.Notify('Время сброса сохранено. История предыдущих дней сохранена.')
     }
 
     NewProfile() {
@@ -196,7 +304,7 @@ class BinderFeatures {
 
     ReportCounts(now := '') {
         if now = ''
-            now := A_Now
+            now := this.ReportNow()
         today := FormatTime(now, 'yyyyMMdd')
         day := this.reportDays.Get(today, 0)
         week := 0
@@ -212,7 +320,7 @@ class BinderFeatures {
         previousCritical := A_IsCritical
         Critical 'On'
         try {
-            today := FormatTime(, 'yyyyMMdd')
+            today := FormatTime(this.ReportNow(), 'yyyyMMdd')
             count := Max(0, this.reportDays.Get(today, 0) + delta)
             offset := count - this.autoDays.Get(today, 0)
             IniWrite offset, this.reportIni, 'Daily', today
@@ -241,7 +349,7 @@ class BinderFeatures {
 
     NormForDay(date := '') {
         if date = ''
-            date := A_Now
+            date := this.ReportNow()
         day := Integer(FormatTime(date, 'WDay'))
         return day = 1 || day = 7 ? this.normWeekend : this.normWeekday
     }
@@ -252,7 +360,7 @@ class BinderFeatures {
 
     UpdateStats(*) {
         stats := this.ReportCounts()
-        signature := FormatTime(, 'yyyyMMdd') '|' stats.day '|' stats.week '|' this.norm '|' this.config.entries.Length
+        signature := FormatTime(this.ReportNow(), 'yyyyMMdd') '|' stats.day '|' stats.week '|' this.norm '|' this.config.entries.Length
         if this.statsSignature = signature
             return
         this.statsSignature := signature
@@ -263,10 +371,10 @@ class BinderFeatures {
         this.reportToday.Text := stats.day ' / ' this.norm
         this.reportWeek.Text := stats.week
         this.reportProgress.Value := Min(100, Round(stats.day / this.norm * 100))
-        weekend := FormatTime(, 'WDay') = '1' || FormatTime(, 'WDay') = '7'
+        weekend := FormatTime(this.ReportNow(), 'WDay') = '1' || FormatTime(this.ReportNow(), 'WDay') = '7'
         this.reportHint.Text := 'Выполнено ' Round(stats.day / this.norm * 100) '% · ' (weekend ? 'Норма выходного дня' : 'Норма буднего дня') ': ' this.norm
         loop 14 {
-            date := DateAdd(A_Now, -(A_Index - 1), 'Days')
+            date := DateAdd(this.ReportNow(), -(A_Index - 1), 'Days')
             key := FormatTime(date, 'yyyyMMdd')
             tile := this.historyTiles[A_Index]
             tile.date.Text := A_Index = 1 ? 'Сегодня' : FormatTime(date, 'dd.MM')
@@ -524,7 +632,7 @@ class BinderFeatures {
     }
 
     DailyRefresh() {
-        today := FormatTime(, 'yyyyMMdd')
+        today := FormatTime(this.ReportNow(), 'yyyyMMdd')
         if today = this.lastDate
             return
         this.lastDate := today
@@ -558,15 +666,6 @@ class BinderFeatures {
     PrepareCommands(text) {
         text := StrReplace(text, '%faction%', this.faction)
         text := StrReplace(text, '%esp%', this.esp)
-        id := this.GetFactionID()
-        if id != '' {
-            text := RegExReplace(text, 'i)^/templeader(?:\s+\d+)?(?=\{space\}|\{|$|\s)', '/templeader ' id)
-            if RegExMatch(text, 'i)^/prange\s+(\d+)(?:\s+\d+)?(?=\{|$|\s)', &command) {
-                distance := command[1]
-                text := RegExReplace(text, 'i)^/prange\s+\d+(?:\s+\d+)?(?=\{|$|\s)', '/prange ' distance ' ' id)
-            }
-        }
-        text := RegExReplace(text, 'i)^/esp(?:\s+\d+)?(?=\{|$|\s)', '/esp ' this.esp)
         return text
     }
 

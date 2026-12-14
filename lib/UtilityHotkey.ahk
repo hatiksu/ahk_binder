@@ -1,16 +1,29 @@
 class UtilityHotkey {
+    static Same(left, right) {
+        return left != '' && right != '' && this.Identity(left) = this.Identity(right)
+    }
+    static Identity(key) {
+        modifiers := '', rest := RegExReplace(StrLower(key), '^[!^+#<>]+')
+        prefix := SubStr(key, 1, StrLen(key) - StrLen(rest))
+        for token in ['^', '!', '+', '#']
+            if InStr(prefix, token)
+                modifiers .= (InStr(prefix, '<' token) ? '<' : InStr(prefix, '>' token) ? '>' : '') token
+        vk := GetKeyVK(rest)
+        return modifiers ':' (vk ? vk : rest)
+    }
+
     static Conflict(owner, key) {
         if key = ''
             return ''
         app := owner.app
         for item in app.binds
-            if item.key = key
+            if UtilityHotkey.Same(item.key, key)
                 return 'Эта клавиша занята биндом.'
         for item in app.customOverlays
-            if item.key = key
+            if UtilityHotkey.Same(item.key, key)
                 return 'Эта клавиша занята оверлеем.'
         for other in [app.mass, app.clicker, app.entry]
-            if other != owner && other.key = key
+            if other != owner && UtilityHotkey.Same(other.key, key)
                 return 'Эта клавиша уже назначена другой функции.'
         return ''
     }

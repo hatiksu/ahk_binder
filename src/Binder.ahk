@@ -53,7 +53,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.15.4'
+        this.version := '0.16.0'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -76,8 +76,9 @@ class Binder extends BinderView {
         OnMessage(0x100, this.testKeyHandler)
         for gender in ['male', 'female'] {
             if !FileExist(this.dir '\' gender '.txt')
-                FileCopy Resources.Get('configs\' gender '.txt'), this.dir '\' gender '.txt'
+                FileCopy Resources.Get('configs\standard-' gender '.txt'), this.dir '\' gender '.txt'
         }
+        this.UpgradeStandard()
         this.Load()
         this.entry := EntryCommands(this)
         this.mass := MassPunishments(this)
@@ -145,9 +146,9 @@ class Binder extends BinderView {
         this.binds := []
         if FileExist(this.dir '\binds.txt') {
             for line in StrSplit(FileRead(this.dir '\binds.txt', 'UTF-8'), '`n', '`r') {
-                parts := StrSplit(line, '`t',, 2)
-                if parts.Length = 2
-                    this.binds.Push({key: parts[1], text: parts[2]})
+                parts := StrSplit(line, '`t',, 3)
+                if parts.Length >= 2
+                    this.binds.Push({key: parts[1], text: parts[2], mode: parts.Length = 3 && parts[3] = 'insert' ? 'insert' : 'chat'})
             }
         }
     }
@@ -184,7 +185,7 @@ class Binder extends BinderView {
         this.Editor('Триггер', item.key, item.text, (key, text) => this.StoreTrigger(item, key, text))
     }
 
-    Editor(title, key, text, save, isBind := false) {
+    Editor(title, key, text, save, isBind := false, mode := 'insert') {
         d := DarkDialog.Window(title, 700)
         Theme.Window(d)
         d.MarginX := 24, d.MarginY := 24
@@ -198,6 +199,14 @@ class Binder extends BinderView {
         Theme.Add(d, 'Text', 'w650', 'Текст и действия')
         t := Theme.Add(d, 'Edit', 'w650 r8 Background252527 cEEEEF2', text)
         Theme.Dark(t)
+        if isBind {
+            modeButton := Theme.Button(d, 'w650 h38 y+12', mode = 'insert' ? 'Вставить в открытое поле' : 'Открыть чат и выполнить шаблон')
+            modeButton.OnEvent('Click', ToggleMode)
+        }
+        ToggleMode(*) {
+            mode := mode = 'insert' ? 'chat' : 'insert'
+            modeButton.Text := mode = 'insert' ? 'Вставить в открытое поле' : 'Открыть чат и выполнить шаблон'
+        }
         saveButton := Theme.Button(d, 'w180 h38 y+20 Default', 'Сохранить', '765DFF')
         saveButton.OnEvent('Click', Commit)
         this.editorFields := {gui: d, key: k, body: t, save: saveButton}
@@ -211,7 +220,8 @@ class Binder extends BinderView {
                 DarkDialog.Message 'Используй {enter} вместо переноса строки; табуляция недопустима.'
                 return
             }
-            if save(Trim(k.Value), t.Value)
+            saved := isBind ? save(Trim(k.Value), t.Value, mode) : save(Trim(k.Value), t.Value)
+            if saved
                 d.Destroy()
         }
     }
@@ -317,34 +327,39 @@ class Binder extends BinderView {
         if !fresh && !index
             return
         item := fresh ? {key: '', text: ''} : this.binds[index]
-        this.Editor('Бинд клавиш', item.key, item.text, (key, text) => this.StoreBind(fresh ? 0 : index, key, text), true)
+        this.Editor('Бинд клавиш', item.key, item.text, (key, text, mode) => this.StoreBind(fresh ? 0 : index, key, text, mode), true, fresh ? 'insert' : item.HasOwnProp('mode') ? item.mode : 'chat')
     }
 
-    StoreBind(index, key, text) {
-        if key != '' && (key = this.mass.key || key = this.clicker.key) {
+    StoreBind(index, key, text, mode := 'insert') {
+        if mode = 'insert' && RegExMatch(text, 'i)\{(?:enter|rep|tab|esc|left|right)(?: \d+)?\}') {
+            DarkDialog.Message 'В режиме вставки убери управляющие действия из текста.'
+            return false
+        }
+        key := StrLower(key)
+        if key != '' && (UtilityHotkey.Same(key, this.mass.key) || UtilityHotkey.Same(key, this.clicker.key)) {
             DarkDialog.Message 'Эта клавиша занята массовой выдачей или кликером.'
             return
         }
-        if key != '' && key = this.entry.key {
+        if key != '' && UtilityHotkey.Same(key, this.entry.key) {
             DarkDialog.Message 'Эта клавиша занята командами при входе.'
             return false
         }
         for n, item in this.binds {
-            if n != index && item.key = key {
+            if n != index && UtilityHotkey.Same(item.key, key) {
                 DarkDialog.Message 'Это сочетание уже занято.'
                 return false
             }
         }
         for item in this.customOverlays {
-            if item.key != '' && item.key = key {
+            if item.key != '' && UtilityHotkey.Same(item.key, key) {
                 DarkDialog.Message 'Это сочетание занято оверлеем.'
                 return false
             }
         }
         if index
-            this.binds[index] := {key: key, text: text}
+            this.binds[index] := {key: key, text: text, mode: mode}
         else
-            this.binds.Push({key: key, text: text})
+            this.binds.Push({key: key, text: text, mode: mode})
         this.SaveBinds()
         return true
     }
@@ -360,7 +375,7 @@ class Binder extends BinderView {
     SaveBinds() {
         lines := []
         for item in this.binds
-            lines.Push(item.key '`t' item.text)
+            lines.Push(item.key '`t' item.text '`t' (item.HasOwnProp('mode') ? item.mode : 'chat'))
         this.Write(this.dir '\binds.txt', this.Join(lines))
         this.Activate()
         this.Refresh()
@@ -414,7 +429,7 @@ class Binder extends BinderView {
         this.bound := []
         for item in this.binds {
             try {
-                Hotkey item.key, this.Emit.Bind(this, item.text, true), 'On'
+                Hotkey item.key, this.EmitBind.Bind(this, item), 'On'
                 this.bound.Push(item.key)
             } catch as err
                 failures.Push(item.key ': ' err.Message)
@@ -487,6 +502,25 @@ class Binder extends BinderView {
         if (endChar = '`n' || endChar = '`r') && actions.Length && (actions[-1].type != 'key' || actions[-1].value != 'Enter')
             actions.Push({type: 'key', value: 'Enter'})
         return actions
+    }
+
+    EmitBind(item, *) {
+        if !this.context() || this.mass.running
+            return
+        target := WinExist('A')
+        for modifier in ['Ctrl', 'Alt', 'Shift', 'LWin', 'RWin']
+            KeyWait modifier
+        if !this.context() || WinExist('A') != target
+            return
+        if !item.HasOwnProp('mode') || item.mode = 'chat' {
+            this.Emit(item.text, true)
+            return
+        }
+        text := ''
+        for action in this.BuildActions(item.text)
+            if action.type = 'text'
+                text .= action.value
+        TextInput.Put(text, target)
     }
 
     EmitTrigger(text, *) {
@@ -649,7 +683,7 @@ RunChecks() {
         app.gender := gender
         app.Load()
         app.Activate()
-        if app.registered.Length < 1545
+        if app.registered.Length < app.config.entries.Length
             throw Error('Registration failed: ' gender)
         FileAppend 'OK: ' gender ' parse, lossless export, registration`n', '*'
     }
@@ -772,9 +806,9 @@ RunChecks() {
     app.category.Select(1)
     for faction, id in BinderFeatures.factionIDs {
         app.SetFaction(faction)
-        if app.PrepareCommands('/templeader{space}') != '/templeader ' id '{space}' || app.PrepareCommands('/templeader 99') != '/templeader ' id
+        if app.PrepareCommands('/templeader{space}') != '/templeader{space}' || app.PrepareCommands('/templeader 99') != '/templeader 99'
             throw Error('Неверный ID /templeader: ' faction)
-        if app.PrepareCommands('/prange 1000 99') != '/prange 1000 ' id || app.PrepareCommands('/prange 500') != '/prange 500 ' id
+        if app.PrepareCommands('/prange 1000 99') != '/prange 1000 99' || app.PrepareCommands('/prange 500') != '/prange 500'
             throw Error('Неверный ID /prange: ' faction)
     }
     app.SetFaction('LSPD')
@@ -785,8 +819,8 @@ RunChecks() {
     if app.gender != 'male'
         throw Error('Не работает мужской набор')
     app.entry.ChooseESP(2)
-    if app.PrepareCommands('/esp 3') != '/esp 2'
-        throw Error('Не работает выбор /esp')
+    if app.PrepareCommands('/esp 3') != '/esp 3'
+        throw Error('Обычная команда ESP изменена настройкой входа')
     app.ShowPage('Команды при входе')
     if app.currentPage != 'Команды при входе' || app.entry.buttons.Count != 8
         throw Error('Не открывается список команд при входе')
@@ -827,7 +861,7 @@ RunChecks() {
     app.entry.Toggle('/netstat')
     if app.entry.Queue().Length != 9
         throw Error('Выключенная команда осталась в очереди')
-    if app.entry.Conflict('F9', '/tl') = ''
+    if app.entry.Conflict('F9', app.config.entries[1].key) = ''
         throw Error('Конфликт с существующим триггером не обнаружен')
     FileAppend 'OK: entry command queue, ESP modes, factions, persistence and conflicts`n', '*'
     app.ShowPage('Бинды клавиш')
@@ -843,7 +877,7 @@ RunChecks() {
     app.editorFields.key.Value := '^!F10'
     if app.editorFields.key.control.Text != 'Ctrl + Alt + F10'
         throw Error('Неправильное отображение сочетания клавиш')
-    app.editorFields.body.Value := 'Проверка.{enter}'
+    app.editorFields.body.Value := 'Проверка.'
     CheckClick(app.editorFields.save)
     app.Load()
     if app.binds.Length != 1 || app.binds[1].key != '^!F10'
@@ -851,11 +885,12 @@ RunChecks() {
     app.ShowPage('Триггеры')
     app.search.Value := ''
     app.Refresh()
+    beforeAddCount := app.config.entries.Length
     CheckClickText(app, 'Триггеры', '+ Добавить')
     app.editorFields.key.Value := '/hatiksu_test'
     app.editorFields.body.Value := 'Проверка.{enter}{rep}'
     CheckClick(app.editorFields.save)
-    if app.config.entries.Length != 1546
+    if app.config.entries.Length != beforeAddCount + 1
         throw Error('Не работает сохранение триггера через кнопку')
     app.favorites['/hatiksu_test'] := true
     app.SaveFavorites()
@@ -1057,7 +1092,86 @@ RunChecks() {
         app.ApplyTestAction(action)
     if app.testMessages.Length != 1 || app.testMessages[1] != 'Приветствую.' || app.ReportCounts().day != countBefore
         throw Error('Проверка триггера отправляет текст неверно или меняет счётчик')
+    roleProbe := Binder.Prototype.Clone()
+    roleProbe.rootDir := app.rootDir '\role-test'
+    roleProbe.DefineProp('SwitchProfile', {Call: (self, name) => self.profile := name})
+    for role in ['Ивентер', 'Тестер', 'Пиарщик'] {
+        roleProbe.CreateRoleProfile(role)
+        folder := roleProbe.rootDir '\profiles\' role
+        roleConfig := app.Parse(FileRead(folder '\male.txt', 'UTF-8'))
+        if roleConfig.entries.Length < 5 || !InStr(FileRead(folder '\binds.txt', 'UTF-8'), '`tinsert')
+            throw Error('Не создан ролевой набор: ' role)
+        IniWrite 'личный', folder '\settings.ini', 'Variables', 'dis'
+        roleProbe.CreateRoleProfile(role)
+        if IniRead(folder '\settings.ini', 'Variables', 'dis') != 'личный'
+            throw Error('Ролевой набор затёр настройки')
+    }
+    migration := Binder.Prototype.Clone()
+    migration.dir := app.rootDir '\migration-test'
+    DirCreate migration.dir
+    migration.ini := migration.dir '\settings.ini'
+    for gender in ['male', 'female'] {
+        legacy := FileRead(Resources.Get('configs\' gender '.txt'), 'UTF-8')
+        migration.Write(migration.dir '\' gender '.txt', legacy '`n; Личное`n:?:.личный::Личная запись`n:?:.помощь::Мой ответ')
+    }
+    migration.UpgradeStandard()
+    migrated := FileRead(migration.dir '\male.txt', 'UTF-8')
+    if !InStr(migrated, ':?:.личный::Личная запись') || !InStr(migrated, ':?:.помощь::Мой ответ') || InStr(migrated, ':?:.помощь::Приветствую! Сейчас помогу.')
+        throw Error('Обновление стандартного набора изменило личные записи')
+    if !FileExist(migration.dir '\male.txt.before-standard.txt')
+        throw Error('Не сохранена копия исходного набора')
+    FileAppend 'OK: role profiles, personal settings, standard migration and backups`n', '*'
+    if !UtilityHotkey.Same('!^F10', '^!f10') || UtilityHotkey.Same('!4', '^4')
+        throw Error('Не работает сравнение сочетаний клавиш')
+    if app.ReportNow('20261214205959') != '20261214235959' || app.ReportNow('20261214210000') != '20261215000000'
+        throw Error('Неверная граница дня МСК')
+    IniWrite 330, app.ini, 'Reports', 'UTCOffset'
+    IniWrite 90, app.ini, 'Reports', 'ResetMinute'
+    if app.ReportNow('20261214200000') != '20261215000000'
+        throw Error('Не работает выбранное время сброса')
+    IniWrite 180, app.ini, 'Reports', 'UTCOffset'
+    IniWrite 0, app.ini, 'Reports', 'ResetMinute'
     if A_Args.Length > 1 && A_Args[2] = '--input' {
+        probe := Gui(, 'Проверка полей ввода')
+        field1 := probe.AddEdit('w500 h36')
+        field2 := probe.AddEdit('w500 h36')
+        probe.Show()
+        WinActivate probe
+        WinWaitActive probe, , 2
+        savedContext := app.context
+        app.context := (*) => WinActive('ahk_id ' probe.Hwnd)
+        probeContext := app.context
+        oldLayout := DllCall('GetKeyboardLayout', 'uint', 0, 'ptr')
+        try {
+            HotIf probeContext
+            Hotkey '!4', app.EmitBind.Bind(app, {text: 'Приветствую! Сейчас помогу.', mode: 'insert'}), 'On'
+            HotIf
+            for language in ['00000409', '00000419'] {
+                layout := DllCall('LoadKeyboardLayoutW', 'str', language, 'uint', 0, 'ptr')
+                if !layout
+                    throw Error('Не удалось загрузить тестовую раскладку')
+                DllCall('ActivateKeyboardLayout', 'ptr', layout, 'uint', 0)
+                for field in [field1, field2] {
+                    field.Value := ''
+                    field.Focus()
+                    SendLevel 1
+                    try SendEvent '!4'
+                    finally SendLevel 0
+                    Sleep 100
+                    if field.Value != 'Приветствую! Сейчас помогу.'
+                        throw Error('Неверная вставка в поле: ' language)
+                }
+            }
+            FileAppend 'OK: Alt+4 inserts exact text in two native fields on RU/EN layouts`n', '*'
+        } finally {
+            HotIf probeContext
+            Hotkey '!4', 'Off'
+            HotIf
+            DllCall('ActivateKeyboardLayout', 'ptr', oldLayout, 'uint', 0)
+            app.context := savedContext
+            probe.Destroy()
+        }
+
         app.search.Value := 'поиск_без_результатов'
         app.Refresh()
         app.ClearTriggerTest()
@@ -1402,9 +1516,9 @@ RunChecks() {
     DirCreate app.updater.folder
     FileAppend 'Описание обновления', app.updater.folder '\notes.txt', 'UTF-8'
     IniWrite 'ready', app.updater.folder '\state.ini', 'State', 'Result'
-    IniWrite 'v1.16.0', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.17.0', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
-    if app.updater.tag != 'v1.16.0' || !app.updater.downloadButton.Enabled || app.updater.notes.Value != 'Описание обновления'
+    if app.updater.tag != 'v0.17.0' || !app.updater.downloadButton.Enabled || app.updater.notes.Value != 'Описание обновления'
         throw Error('Не показана доступная новая версия')
     if !app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Не показано уведомление об обновлении')
@@ -1414,7 +1528,7 @@ RunChecks() {
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v0.15.4', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.16.0', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')
