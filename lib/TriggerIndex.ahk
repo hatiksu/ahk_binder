@@ -28,6 +28,15 @@ class TriggerIndex {
                 result.Push({key: alias, item: item})
             }
         }
+        for item in entries {
+            if !RegExMatch(item.text, '^/([A-Za-z][A-Za-z0-9_]*)', &command)
+                continue
+            alias := '/' this.Layout(command[1])
+            if !used.Has(alias) && alias != '/' command[1] {
+                used[alias] := true
+                result.Push({key: alias, item: {text: '/' command[1] '{space}', options: ''}})
+            }
+        }
         return result
     }
     static Search(entries, query, category, favorites, favoriteOnly) {

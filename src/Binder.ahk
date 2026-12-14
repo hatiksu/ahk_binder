@@ -53,7 +53,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.16.0'
+        this.version := '0.16.1'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -76,7 +76,7 @@ class Binder extends BinderView {
         OnMessage(0x100, this.testKeyHandler)
         for gender in ['male', 'female'] {
             if !FileExist(this.dir '\' gender '.txt')
-                FileCopy Resources.Get('configs\standard-' gender '.txt'), this.dir '\' gender '.txt'
+                FileCopy Resources.Get('configs\' gender '.txt'), this.dir '\' gender '.txt'
         }
         this.UpgradeStandard()
         this.Load()
@@ -1112,14 +1112,20 @@ RunChecks() {
     migration.ini := migration.dir '\settings.ini'
     for gender in ['male', 'female'] {
         legacy := FileRead(Resources.Get('configs\' gender '.txt'), 'UTF-8')
-        migration.Write(migration.dir '\' gender '.txt', legacy '`n; Личное`n:?:.личный::Личная запись`n:?:.помощь::Мой ответ')
+        migration.Write(migration.dir '\' gender '.txt.before-standard.txt', legacy '`n; Личное`n:?:.личный::Личная запись')
+        migration.Write(migration.dir '\' gender '.txt', FileRead(Resources.Get('configs\standard-' gender '.txt'), 'UTF-8') '`n; Личное`n:?:.личный::Личная запись`n:?:.свойответ::Мой ответ')
     }
     migration.UpgradeStandard()
     migrated := FileRead(migration.dir '\male.txt', 'UTF-8')
-    if !InStr(migrated, ':?:.личный::Личная запись') || !InStr(migrated, ':?:.помощь::Мой ответ') || InStr(migrated, ':?:.помощь::Приветствую! Сейчас помогу.')
+    if !InStr(migrated, ':?:.личный::Личная запись') || !InStr(migrated, ':?:.свойответ::Мой ответ') || !InStr(migrated, ':?:.ключ::/ctp')
         throw Error('Обновление стандартного набора изменило личные записи')
     if !FileExist(migration.dir '\male.txt.before-standard.txt')
         throw Error('Не сохранена копия исходного набора')
+    translations := Map()
+    for row in TriggerIndex.Registrations([{key: '.мут', text: '/mute{space}', options: ''}, {key: '.бан', text: '/ban{space}', options: ''}])
+        translations[row.key] := row.item.text
+    if translations.Get('/ьгеу', '') != '/mute{space}' || translations.Get('/ифт', '') != '/ban{space}'
+        throw Error('Не исправляется раскладка команды')
     FileAppend 'OK: role profiles, personal settings, standard migration and backups`n', '*'
     if !UtilityHotkey.Same('!^F10', '^!f10') || UtilityHotkey.Same('!4', '^4')
         throw Error('Не работает сравнение сочетаний клавиш')
@@ -1528,7 +1534,7 @@ RunChecks() {
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v0.16.0', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.16.1', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')

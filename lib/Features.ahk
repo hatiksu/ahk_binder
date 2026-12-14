@@ -81,37 +81,42 @@ class BinderFeatures {
     }
 
     UpgradeStandard() {
-        if IniRead(this.ini, 'Templates', 'Standard', '') = '1'
+        if IniRead(this.ini, 'Templates', 'RestoredFull', '') = '1'
             return
         for gender in ['male', 'female'] {
             path := this.dir '\' gender '.txt'
-            old := FileRead(path, 'UTF-8')
-            baseline := this.Parse(FileRead(Resources.Get('configs\' gender '.txt'), 'UTF-8'))
-            stock := Map(), custom := [], customKeys := Map()
+            current := FileRead(path, 'UTF-8')
+            shortened := this.Parse(FileRead(Resources.Get('configs\standard-' gender '.txt'), 'UTF-8'))
+            stock := Map(), custom := Map(), additions := []
             stock.CaseSense := false
-            customKeys.CaseSense := false
-            for item in baseline.entries
+            custom.CaseSense := false
+            for item in shortened.entries
                 stock[item.key] := item
-            parsed := this.Parse(old)
-            if parsed.entries.Length < 1000 || parsed.problems.Length > baseline.problems.Length
-                continue
+            parsed := this.Parse(current)
+            matches := 0
             for item in parsed.entries {
-                if !stock.Has(item.key) || !(stock[item.key].text == item.text) || !(stock[item.key].options == item.options) || !(stock[item.key].category == item.category) {
-                    custom.Push('; ' item.category '`n:' item.options ':' item.key '::' item.text)
-                    customKeys[item.key] := true
+                if stock.Has(item.key) && stock[item.key].text == item.text && stock[item.key].options == item.options
+                    matches += 1
+                else {
+                    custom[item.key] := true
+                    additions.Push('; ' item.category '`n:' item.options ':' item.key '::' item.text)
                 }
             }
-            fresh := this.Parse(FileRead(Resources.Get('configs\standard-' gender '.txt'), 'UTF-8'))
+            if !FileExist(path '.before-standard.txt') && (matches < 400 || parsed.entries.Length >= 1000 || IniRead(this.ini, 'Templates', 'Standard', '') != '1')
+                continue
+            original := FileRead(FileExist(path '.before-standard.txt') ? path '.before-standard.txt' : Resources.Get('configs\' gender '.txt'), 'UTF-8')
             output := ''
-            for item in fresh.entries
-                if !customKeys.Has(item.key)
-                    output .= '; ' item.category '`n:' item.options ':' item.key '::' item.text '`n'
-            for line in custom
+            for line in StrSplit(StrReplace(original, '`r'), '`n') {
+                if RegExMatch(line, '^:[^:]*:([^:]+)::', &m) && custom.Has(m[1])
+                    continue
                 output .= line '`n'
-            this.Write(path '.before-standard.txt', old)
+            }
+            for line in additions
+                output .= line '`n'
+            this.Write(path '.before-restore.txt', current)
             this.Write(path, output)
         }
-        IniWrite '1', this.ini, 'Templates', 'Standard'
+        IniWrite '1', this.ini, 'Templates', 'RestoredFull'
     }
 
     CreateRoleProfile(role) {
