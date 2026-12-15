@@ -82,7 +82,7 @@ def get_release(repository, tag, token):
 def send(webhook, message, image):
     parsed = urlparse(webhook)
     if parsed.scheme != 'https' or parsed.hostname != 'discord.com' or (not re.fullmatch('/api(?:/v\\d+)?/webhooks/\\d+/[A-Za-z0-9_-]+', parsed.path)):
-        raise ValueError('РќРµРєРѕСЂСЂРµРєС‚РЅС‹Р№ Р°РґСЂРµСЃ Discord webhook')
+        raise ValueError('Некорректный адрес Discord webhook')
     query = dict(parse_qsl(parsed.query))
     query['with_components'] = 'true'
     query['wait'] = 'true'
@@ -96,7 +96,7 @@ def send(webhook, message, image):
                                              'User-Agent': 'Binder-by-Hatiksu'}, method='POST')
     with urlopen(request, timeout=25) as response:
         result = json.load(response)
-        print('РђРЅРѕРЅСЃ РѕРїСѓР±Р»РёРєРѕРІР°РЅ. РЎРѕРѕР±С‰РµРЅРёРµ: ' + result['id'])
+        print('Анонс опубликован. https://discord.com/channels/1572661156202418176/' + result['channel_id'] + '/' + result['id'])
 
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == '--preview':
@@ -104,28 +104,28 @@ def main():
         return
     webhook = os.environ.get('DISCORD_WEBHOOK_URL', '')
     if not webhook:
-        raise ValueError('Р”РѕР±Р°РІСЊС‚Рµ secret DISCORD_RELEASE_WEBHOOK РІ РЅР°СЃС‚СЂРѕР№РєР°С… Actions СЂРµРїРѕР·РёС‚РѕСЂРёСЏ')
+        raise ValueError('Добавьте secret DISCORD_RELEASE_WEBHOOK в настройках Actions репозитория')
     repository = os.environ['GITHUB_REPOSITORY']
     tag = os.environ['RELEASE_TAG']
     for attempt in range(25):
         release = get_release(repository, tag, os.environ.get('GH_TOKEN', ''))
         if release.get('draft') or release.get('prerelease'):
-            print('Р§РµСЂРЅРѕРІРёРєРё Рё РїСЂРµРґРІР°СЂРёС‚РµР»СЊРЅС‹Рµ РІРµСЂСЃРёРё РЅРµ РїСѓР±Р»РёРєСѓСЋС‚СЃСЏ.')
+            print('Черновики и предварительные версии не публикуются.')
             return
         if download_asset(release):
             send(webhook, payload(release), banner(tag.removeprefix('v')))
             return
         if attempt < 24:
             time.sleep(5)
-    raise ValueError('Р¤Р°Р№Р» СЂРµР»РёР·Р° РµС‰С‘ РЅРµ Р·Р°РіСЂСѓР¶РµРЅ. Р—Р°РїСѓСЃС‚РёС‚Рµ workflow РїРѕСЃР»Рµ Р·Р°РіСЂСѓР·РєРё Р±РёРЅРґРµСЂР°')
+    raise ValueError('Файл релиза ещё не загружен. Запустите workflow после загрузки биндера')
 if __name__ == '__main__':
     try:
         main()
     except HTTPError as error:
-        print(f'РЎРµСЂРІРёСЃ РІРµСЂРЅСѓР» HTTP {error.code}.', file=sys.stderr)
+        print(f'Сервис вернул HTTP {error.code}.', file=sys.stderr)
         sys.exit(1)
     except URLError:
-        print('РќРµ СѓРґР°Р»РѕСЃСЊ СЃРѕРµРґРёРЅРёС‚СЊСЃСЏ СЃ СЃРµСЂРІРёСЃРѕРј. РђРґСЂРµСЃ РІРµР±С…СѓРєР° СЃРєСЂС‹С‚.', file=sys.stderr)
+        print('Не удалось соединиться с сервисом. Адрес вебхука скрыт.', file=sys.stderr)
         sys.exit(1)
     except (ValueError, KeyError) as error:
         print(str(error), file=sys.stderr)
