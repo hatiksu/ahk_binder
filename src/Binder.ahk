@@ -38,6 +38,7 @@ SetKeyDelay 25, 25
 #Include ..\lib\Clicker.ahk
 #Include ..\lib\TextInput.ahk
 #Include ..\lib\TriggerIndex.ahk
+#Include ..\lib\CommandLayout.ahk
 #Include ..\lib\Updater.ahk
 #Include ..\lib\ReleaseNotes.ahk
 #Include ..\lib\StartupScreen.ahk
@@ -53,7 +54,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.16.1'
+        this.version := '0.16.2'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -88,6 +89,8 @@ class Binder extends BinderView {
         this.rules := Rules(this)
         this.Build()
         this.Activate()
+        if !(A_Args.Length && A_Args[1] = '--check')
+            this.commandLayout := CommandLayout(this)
         if FileExist(Resources.Get('assets\Binder.ico'))
             TraySetIcon Resources.Get('assets\Binder.ico')
         A_IconTip := 'Binder by Hatiksu'
@@ -1121,11 +1124,17 @@ RunChecks() {
         throw Error('Обновление стандартного набора изменило личные записи')
     if !FileExist(migration.dir '\male.txt.before-standard.txt')
         throw Error('Не сохранена копия исходного набора')
-    translations := Map()
-    for row in TriggerIndex.Registrations([{key: '.мут', text: '/mute{space}', options: ''}, {key: '.бан', text: '/ban{space}', options: ''}])
-        translations[row.key] := row.item.text
-    if translations.Get('/ьгеу', '') != '/mute{space}' || translations.Get('/ифт', '') != '/ban{space}'
-        throw Error('Не исправляется раскладка команды')
+    for gender in ['male', 'female'] {
+        originalEntries := app.Parse(FileRead(Resources.Get('configs\' gender '.txt'), 'UTF-8')).entries
+        for row in TriggerIndex.Registrations(originalEntries) {
+            if StrLower(row.key) = '/esp' || StrLower(row.key) = '/templeader' || RegExMatch(row.key, 'i)^(наказал[а]?|yfrfpfk[f]?)[./]?$')
+                throw Error('Осталась подстановка полного имени команды или обычного слова')
+        }
+    }
+    if CommandLayout.Convert('/ьгеу') != '/mute' || CommandLayout.Convert('/ифт') != '/ban' || CommandLayout.Convert('/туцсщььфтв123') != '/newcommand123'
+        throw Error('Не исправляется раскладка произвольной команды')
+    if CommandLayout.Convert('обычный текст') != 'обычный текст' || CommandLayout.Convert('/mute') != '/mute'
+        throw Error('Изменён обычный текст или английская команда')
     FileAppend 'OK: role profiles, personal settings, standard migration and backups`n', '*'
     if !UtilityHotkey.Same('!^F10', '^!f10') || UtilityHotkey.Same('!4', '^4')
         throw Error('Не работает сравнение сочетаний клавиш')
@@ -1146,6 +1155,26 @@ RunChecks() {
         WinWaitActive probe, , 2
         savedContext := app.context
         app.context := (*) => WinActive('ahk_id ' probe.Hwnd)
+        layoutProbe := CommandLayout(app)
+        field1.Focus()
+        for sample in ['/туцсщььфтв123', '/ьгеу', '/esp', 'Наказал'] {
+            field1.Value := ''
+            layoutProbe.Reset()
+            SendLevel 1
+            try {
+                for character in StrSplit(sample) {
+                    SendEvent character
+                    Sleep 15
+                }
+                SendEvent ' '
+            }
+            finally SendLevel 0
+            Sleep 100
+            if field1.Value != CommandLayout.Convert(sample) ' '
+                throw Error('Command input: [' field1.Value '] expected [' CommandLayout.Convert(sample) ' ] original [' layoutProbe.lastOriginal '] buffer [' layoutProbe.buffer ']')
+        }
+        layoutProbe.hook.Stop()
+        SetTimer layoutProbe.watchCallback, 0
         probeContext := app.context
         oldLayout := DllCall('GetKeyboardLayout', 'uint', 0, 'ptr')
         try {
@@ -1534,7 +1563,7 @@ RunChecks() {
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v0.16.1', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.16.2', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')

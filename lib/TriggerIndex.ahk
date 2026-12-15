@@ -12,29 +12,31 @@ class TriggerIndex {
         }
         return result
     }
+    static ProtectedKey(key, commands) {
+        word := RegExReplace(StrLower(key), '[./]+$')
+        translated := this.Layout(word)
+        return commands.Has(StrLower(key)) || word = 'наказал' || word = 'наказала' || translated = 'наказал' || translated = 'наказала'
+    }
     static Registrations(entries, reserved := '') {
-        result := [], used := Map()
+        result := [], used := Map(), commands := Map()
+        commands.CaseSense := false
+        for item in entries
+            if RegExMatch(item.text, '^/([A-Za-z][A-Za-z0-9_]*)', &command)
+                commands['/' command[1]] := true
         used.CaseSense := false
         if reserved != ''
             used[reserved] := true
         for item in entries {
+            if this.ProtectedKey(item.key, commands)
+                continue
             used[item.key] := true
             result.Push({key: item.key, item: item})
         }
         for item in entries {
             alias := this.Layout(item.key)
-            if alias != item.key && !used.Has(alias) {
+            if alias != item.key && !used.Has(alias) && !this.ProtectedKey(alias, commands) && !this.ProtectedKey(item.key, commands) {
                 used[alias] := true
                 result.Push({key: alias, item: item})
-            }
-        }
-        for item in entries {
-            if !RegExMatch(item.text, '^/([A-Za-z][A-Za-z0-9_]*)', &command)
-                continue
-            alias := '/' this.Layout(command[1])
-            if !used.Has(alias) && alias != '/' command[1] {
-                used[alias] := true
-                result.Push({key: alias, item: {text: '/' command[1] '{space}', options: ''}})
             }
         }
         return result
