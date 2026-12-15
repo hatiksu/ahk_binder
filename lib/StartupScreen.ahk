@@ -2,7 +2,7 @@ class StartupScreen {
     __New(title, detail) {
         this.gui := Gui('-Caption +Border +AlwaysOnTop +ToolWindow', 'Binder by Hatiksu')
         Theme.Window(this.gui)
-        this.gui.AddPicture('x20 y18 w48 h48', Resources.Get('assets\Binder.png'))
+        this.gui.AddPicture('BackgroundTrans x20 y18 w48 h48', Resources.Get('assets\Binder.png'))
         heading := Theme.Add(this.gui, 'Text', 'x80 y26 w368 h36', title)
         Theme.Font(heading, 's16 w700')
         this.detail := Theme.Add(this.gui, 'Text', 'x24 y84 w424 h42', detail)
