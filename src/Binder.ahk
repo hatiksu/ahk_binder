@@ -54,7 +54,7 @@ class Binder extends BinderView {
     __New() {
         this.InitProfile()
         Theme.Configure(this.appIni)
-        this.version := '0.16.2'
+        this.version := '0.16.3'
         this.history := ReleaseHistory.Load(Resources.Get('CHANGELOG.md'))
         this.gender := IniRead(this.ini, 'General', 'Gender', 'male')
         if this.gender != 'female'
@@ -87,12 +87,12 @@ class Binder extends BinderView {
         this.updater := Updater(this)
         this.appearance := Appearance(this)
         this.rules := Rules(this)
+        if FileExist(Resources.Get('assets\Binder.ico'))
+            TraySetIcon Resources.Get('assets\Binder.ico')
         this.Build()
         this.Activate()
         if !(A_Args.Length && A_Args[1] = '--check')
             this.commandLayout := CommandLayout(this)
-        if FileExist(Resources.Get('assets\Binder.ico'))
-            TraySetIcon Resources.Get('assets\Binder.ico')
         A_IconTip := 'Binder by Hatiksu'
         A_TrayMenu.Delete()
         A_TrayMenu.Add 'Открыть Binder by Hatiksu', (*) => this.viewport.Show()
@@ -1563,7 +1563,7 @@ RunChecks() {
     app.updater.CloseNotice()
     if app.updater.HasOwnProp('banner') || app.updater.busy
         throw Error('Отложенное обновление запущено без нажатия')
-    IniWrite 'v0.16.2', app.updater.folder '\state.ini', 'State', 'Tag'
+    IniWrite 'v0.16.3', app.updater.folder '\state.ini', 'State', 'Tag'
     app.updater.Poll()
     if app.updater.tag != '' || app.updater.downloadButton.Enabled
         throw Error('Предложена повторная загрузка текущей версии')

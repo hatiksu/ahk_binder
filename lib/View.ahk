@@ -5,7 +5,7 @@ class BinderView extends BinderFeatures {
         Theme.Window(g)
         sidebar := Theme.Add(g, 'Text', 'x0 y0 w246 h746 Background1B1B1D +0x4000000', '')
         Theme.Add(g, 'Text', 'x245 y0 w1 h746 Background333335', '')
-        logo := Theme.Button(g, 'x24 y22 w30 h30 -Tabstop', 'H', '765DFF')
+        logo := g.AddPicture('x18 y16 w44 h44', Resources.Get('assets\Binder.png'))
         brand := Theme.Add(g, 'Text', 'x65 y22 w175 h34 BackgroundTrans +0x20C', 'Binder by Hatiksu')
         Theme.FitBrand(brand)
         brand.OnEvent('Click', (*) => PostMessage(0xA1, 2, 0, , g))

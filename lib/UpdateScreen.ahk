@@ -7,7 +7,8 @@ startedTick := A_TickCount
 g := Gui('-Caption +Border +AlwaysOnTop +ToolWindow', 'Установка Binder by Hatiksu')
 g.BackColor := '141E2D'
 g.SetFont('s16 w600 cEDF3FC', 'Segoe UI')
-g.AddText('x24 y24 w424 h38', 'Обновляю Binder by Hatiksu')
+g.AddPicture('x20 y18 w48 h48', A_ScriptDir '\Binder.png')
+g.AddText('x80 y24 w368 h38', 'Обновляю Binder by Hatiksu')
 g.SetFont('s11 w400')
 g.AddText('x24 y80 w424 h42', 'Устанавливаю файлы и сохраняю настройки')
 bar := g.AddProgress('x24 y142 w424 h5 +0x8 c397DD1 Background2D405B')
