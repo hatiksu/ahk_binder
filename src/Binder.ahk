@@ -88,7 +88,7 @@ class Binder extends BinderView {
         this.appearance := Appearance(this)
         this.rules := Rules(this)
         if FileExist(Resources.Get('assets\Binder.ico'))
-            TraySetIcon Resources.Get('assets\Binder.ico')
+            TraySetIcon Resources.Get('assets\Binder.ico'), 1, true
         this.Build()
         this.Activate()
         if !(A_Args.Length && A_Args[1] = '--check')

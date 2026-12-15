@@ -125,7 +125,7 @@ class Updater {
             this.app.PersistPreferences()
             helper := this.folder '\InstallUpdate.ps1'
             FileCopy Resources.Get('lib\InstallUpdate.ps1'), helper, true
-            FileCopy Resources.Get('assets\Binder.png'), this.folder '\Binder.png', true
+            FileCopy Resources.Get('assets\Binder.ico'), this.folder '\Binder.ico', true
             FileCopy Resources.Get('lib\UpdateScreen.ahk'), this.folder '\UpdateScreen.ahk', true
             IniWrite this.app.version, this.app.appIni, 'Updates', 'PreviousVersion'
             command := '"' A_WinDir '\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' helper '" -Folder "' this.folder '" -Root "' Resources.AppDir '" -Tag ' this.tag ' -Ahk "' A_AhkPath '" -ScriptPath "' A_ScriptFullPath '" -Package Single -ParentPID ' DllCall('GetCurrentProcessId', 'uint')
